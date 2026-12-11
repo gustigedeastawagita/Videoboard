@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<title>Overlay</title>
+		<style>
+			/* Halaman transparan penuh, supaya hanya videonya yang terlihat di OBS */
+			html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+			/* Semua video menumpuk di posisi yang sama dan memenuhi layar */
+			video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+		</style>
+	</head>
+	<body>
+		<script>
+			// layers = daftar video yang sedang tampil. Kuncinya nomor slot, nilainya elemen <video>.
+			const layers = new Map();
+			let z = 1;   // penghitung urutan tumpukan: video yang baru diputar selalu di atas
+
+			// Daftar efek transisi. Setiap efek ditulis sebagai [kondisi awal, kondisi akhir] versi MASUK.
+			// Untuk efek KELUAR, animasinya diputar terbalik (direction: 'reverse'),
+			// jadi "slide-left" masuk dari kiri dan keluar ke kiri.
+			const EFFECTS = {
+			'fade':        [{ opacity: 0 }, { opacity: 1 }],
+			'slide-left':  [{ transform: 'translateX(-100%)' }, { transform: 'translateX(0)' }],
+			'slide-right': [{ transform: 'translateX(100%)' },  { transform: 'translateX(0)' }],
+			'slide-up':    [{ transform: 'translateY(100%)' },  { transform: 'translateY(0)' }],
+			'slide-down':  [{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }],
+			'zoom':        [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }]
+			};
+
+			// Sambung ke app lewat WebSocket, dan sambung ulang otomatis kalau putus
+			function connect() {
+				const ws = new WebSocket(`ws://${location.host}/ws`);
+				ws.onmessage = e => {
+					const m = JSON.parse(e.data);                              // ubah teks JSON jadi objek
+					if (m.type === 'play') play(m);                            // putar video
+					if (m.type === 'stop') hide(m.slot);                       // hentikan satu slot (dengan transisi keluar)
+					if (m.type === 'stopall') [...layers.keys()].forEach(hide);// hentikan semua
+					if (m.type === 'settings') {                               // volume/mute berubah saat video jalan
+					const v = layers.get(m.slot);
+					if (v) { v.volume = m.volume; v.muted = m.muted; }
+					}
+				};
+				ws.onclose = () => setTimeout(connect, 1000);
+			}
+
+			// Putar video di sebuah slot
+			function play(m) {
+				// Kalau slot ini masih punya video lama, hapus langsung tanpa transisi lalu ganti dengan yang baru
+				const old = layers.get(m.slot);
+				if (old) remove(m.slot, old);
+
+				const v = document.createElement('video');   // buat elemen video baru
+				v.style.zIndex = ++z;                        // taruh paling atas
+				v.volume = m.volume;
+				v.muted = m.muted;
+				v.src = m.url + '?t=' + Date.now();          // "?t=..." supaya browser tidak memakai video lama dari cache
+
+				// Simpan pengaturan transisi keluar di elemen video ini (dipakai nanti oleh fungsi hide)
+				v._outType = m.outType;
+				v._outMs = m.outMs;
+
+				// Kalau video selesai atau error, hapus
+				v.onended = () => remove(m.slot, v);
+				v.onerror = () => remove(m.slot, v);
+
+				// Cek sisa waktu video setiap 50 ms. Begitu sisa waktunya sama dengan durasi transisi keluar,
+				// mulai transisi keluar supaya selesai tepat saat video berakhir.
+				if (EFFECTS[m.outType] && m.outMs > 0) {
+					v._timer = setInterval(() => {
+					if (v.duration && v.duration - v.currentTime <= m.outMs / 1000) hide(m.slot);
+					}, 50);
+				}
+
+				document.body.appendChild(v);   // tampilkan di halaman
+				layers.set(m.slot, v);          // catat di daftar layer
+
+				// Jalankan animasi masuk (kalau ada efeknya dan durasinya lebih dari 0)
+				const fx = EFFECTS[m.inType];
+				if (fx && m.inMs > 0) v.animate(fx, { duration: m.inMs, easing: 'ease-out' });
+
+				v.play().catch(() => {});       // mulai putar (error autoplay diabaikan)
+			}
+
+			// Sembunyikan video dengan transisi keluar, lalu hapus
+			function hide(slot) {
+				const v = layers.get(slot);
+				if (!v || v._leaving) return;   // tidak ada video, atau sudah dalam proses keluar
+				v._leaving = true;
+
+				const fx = EFFECTS[v._outType];
+				if (!fx || !(v._outMs > 0)) { remove(slot, v); return; }   // tanpa efek: langsung hapus
+
+				// Putar animasi terbalik. fill: 'forwards' menahan kondisi akhir (tidak terlihat) sampai dihapus.
+				const a = v.animate(fx, { duration: v._outMs, direction: 'reverse', easing: 'ease-in', fill: 'forwards' });
+				a.onfinish = () => remove(slot, v);   // setelah animasi selesai, hapus videonya
+			}
+
+			// Hapus video dari halaman dan dari daftar
+			function remove(slot, v) {
+				clearInterval(v._timer);                       // hentikan timer pengecek sisa waktu
+				v.remove();                                    // hapus elemen dari halaman
+				if (layers.get(slot) === v) layers.delete(slot);   // hapus dari daftar (kalau masih video yang sama)
+			}
+
+			connect();
+		</script>
+	</body>
+</html>
