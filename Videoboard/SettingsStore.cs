@@ -19,6 +19,16 @@ public class SlotData
     public int InMs { get; set; } = 300;            // Durasi masuk (ms)
     public string OutType { get; set; } = "fade";   // Efek keluar (fade out)
     public int OutMs { get; set; } = 300;           // Durasi keluar (ms)
+    public bool ChromaEnabled { get; set; }          // Chroma key nyala/mati
+    public string ChromaColor { get; set; } = "#00FF00";    // hijau murni kalau belum tersimpan
+    public double ChromaSimilarity { get; set; } = 0.30;    // toleransi bawaan
+    public double ChromaSmoothness { get; set; } = 0.10;    // kehalusan bawaan
+    public double Size { get; set; } = 100;         // Ukuran video
+    public double PosX { get; set; } = 50;          // Posisi Tengah Secara Horizontal
+    public double PosY { get; set; } = 50;          // Posisi Tengha Secara Vertical
+    public double Opacity { get; set; } = 1.0;      // Tranparansi video
+    public bool Loop { get; set; }                  // Looping video
+    public bool Exclusive { get; set; }             // Mode eksklusif
 
     // SettingsStore = tempat semua urusan simpan dan muat file pengaturan.
     // "static" artinya bisa dipanggil langsung tanpa membuat object: SettingsStore.Save(...)
@@ -57,6 +67,16 @@ public class SlotData
                     InMs = s.InMs,
                     OutType = s.OutType,
                     OutMs = s.OutMs,
+                    ChromaEnabled = s.ChromaEnabled,
+                    ChromaColor = s.ChromaColor,
+                    ChromaSimilarity = s.ChromaSimilarity,
+                    ChromaSmoothness = s.ChromaSmoothness,
+                    Size = s.Size,
+                    PosX = s.PosX,
+                    PosY = s.PosY,
+                    Opacity = s.Opacity,
+                    Loop = s.Loop,
+                    Exclusive = s.Exclusive,
                 }).ToList();
 
                 Directory.CreateDirectory(Folder);      // Buat Folder kalau belum ada

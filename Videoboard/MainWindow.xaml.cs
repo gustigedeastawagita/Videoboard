@@ -15,6 +15,9 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<VideoSlot> _slots = new();         // daftar 8 slot
     private HotkeyManager? _hotkeys;                                         // pengelola shortcut global
 
+    private readonly AppSettings _app = AppSettings.Load();                 // pengaturan global (Shortcut stop semua)
+    private const int StopAllHotkeyId = 100;                                // Nomor shortcut Stop Semua (Slot memakai 1 - 8)
+
     // Timer penunda simpan: setiap ada perubahan, timer di-reset.
     // Penyimpanan baru jalan kalau 0,5 detik tidak ada perubahan lagi.
     // Gunanya supaya geser slider tidak menulis file ratusan kali.
@@ -49,6 +52,16 @@ public partial class MainWindow : Window
             slot.InMs = d.InMs;
             slot.OutType = d.OutType;
             slot.OutMs = d.OutMs;
+            slot.ChromaEnabled = d.ChromaEnabled;
+            slot.ChromaColor = d.ChromaColor;
+            slot.ChromaSimilarity = d.ChromaSimilarity;
+            slot.ChromaSmoothness = d.ChromaSmoothness;
+            slot.Size = d.Size;
+            slot.PosX = d.PosX;
+            slot.PosY = d.PosY;
+            slot.Opacity = d.Opacity;
+            slot.Loop = d.Loop;
+            slot.Exclusive = d.Exclusive;
         }
 
         // 3. Pasang "pendengar" perubahan SETELAH memuat, supaya proses memuat tidak memicu simpan
@@ -88,7 +101,16 @@ public partial class MainWindow : Window
             type = "settings",
             slot = s.Index,
             volume = s.Volume,
-            muted = s.Muted
+            muted = s.Muted,
+            chromaColor = s.ChromaColor,
+            chromaSim = s.ChromaSimilarity,
+            chromaSmooth = s.ChromaSmoothness,
+            size = s.Size,
+            posX = s.PosX,
+            posY = s.PosY,
+            opacity = s.Opacity,
+            loop = s.Loop,
+            exclusive = s.Exclusive,
         });
 
         ScheduleSave();   // jadwalkan simpan ke file
@@ -118,6 +140,8 @@ public partial class MainWindow : Window
             }
             ApplyHotkey(slot);   // daftarkan shortcut slot ini ke Windows
         }
+
+        ApplyStopAllHotkey();   // daftarkan shortcut "Stop semua" ke Windows
     }
 
     // Daftarkan shortcut sebuah slot ke Windows
@@ -147,7 +171,17 @@ public partial class MainWindow : Window
             inType = slot.InType,
             inMs = slot.InMs,
             outType = slot.OutType,
-            outMs = slot.OutMs
+            outMs = slot.OutMs,
+            chromaEnabled = slot.ChromaEnabled,
+            chromaColor = slot.ChromaColor,
+            chromaSim = slot.ChromaSimilarity,
+            chromaSmooth = slot.ChromaSmoothness,
+            size = slot.Size,
+            posX = slot.PosX,
+            posY = slot.PosY,
+            opacity = slot.Opacity,
+            loop = slot.Loop,
+            exclusive = slot.Exclusive,
         });
     }
 
@@ -169,8 +203,26 @@ public partial class MainWindow : Window
         => await _server.BroadcastAsync(new { type = "stop", slot = SlotOf(sender).Index });
 
     // Tombol "Stop semua"
-    private async void StopAll_Click(object sender, RoutedEventArgs e)
-        => await _server.BroadcastAsync(new { type = "stopall" });
+    private Task StopAllAsync() => _server.BroadcastAsync(new { type = "stopall" });
+
+    // Tombol "Stop Semua"
+    private async void StopAll_Click(object sender, RoutedEventArgs e) =>
+        await StopAllAsync();
+
+    // Daftarkan shortcut "Stop Semua" ke windows
+    private void ApplyStopAllHotkey()
+    {
+        bool ok = _hotkeys!.Register(StopAllHotkeyId, _app.StopAllMods, _app.StopAllkey, () => _ = StopAllAsync());
+        if (!ok)
+        {
+            // Gagal biasanya karena kombinasi itu sudah di pakai di program lain
+            MessageBox.Show($"Shortcut {AppSettings.Describe(_app.StopAllMods, _app.StopAllkey)} sedang dipakai. Coba kombinasi lain.");
+            _app.StopAllkey = Key.None;
+            _app.StopAllMods = ModifierKeys.None;
+        }
+
+        StopAllHotkeyBox.Text = AppSettings.Describe(_app.StopAllMods, _app.StopAllkey);
+    }
 
     // Kotak shortcut: menangkap tombol yang ditekan
     private void Hotkey_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -197,6 +249,34 @@ public partial class MainWindow : Window
             slot.Mods = Keyboard.Modifiers;  // tombol pendamping yang sedang ditahan
         }
         ApplyHotkey(slot);
+    }
+
+    // Kotak shortcut "Stop Semua": menangkap tombol yang di tekan
+    private void StopAllHotkey_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        e.Handled= true; // Cegah tombol diketik dalam kotak
+
+        // Kalau Alt ditekan, WPF melaporkan sebagai Key.System;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+
+        // Abaikan kalau yang ditekan baru timbol pendamping aja
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
+            or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return;
+
+        if (key is Key.Escape or Key.Back or Key.Delete)
+        {
+            _app.StopAllkey = Key.None;                 // Hapus semua shortcut
+            _app.StopAllMods = ModifierKeys.None;
+        }
+        else
+        {
+            _app.StopAllkey = key;                      // Tombol utama
+            _app.StopAllMods = Keyboard.Modifiers;      // Tombol pendamping yang sedang di tahan
+        }
+
+        ApplyStopAllHotkey();
+        _app.Save();
+        
     }
 
     // Dipanggil saat jendela ditutup

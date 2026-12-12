@@ -11,8 +11,16 @@
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <TextBlock x:Name="StatusText" Text="Server: Mati!" />
             <TextBlock Text="URL untuk OBS: http://localhost:5000/overlay.html" />
-            <Button Content="Stop semua" Width="100" Margin="0,8,0,0"
-                    HorizontalAlignment="Left" Click="StopAll_Click" />
+            
+            <!-- Button Stop Semuanya -->
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Content="Stop Semua" Width="100" Click="StopAll_Click" />
+                <TextBlock Text="Shortcut:" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <!-- Kotak shortcut: klik, lalu tekan kombinasi tombol. Esc/Delete untuk menghapus -->
+                <TextBox x:Name="StopAllHotkeyBox" Width="170" Margin="6,0,0,0" IsReadOnly="False"
+                         PreviewKeyDown="StopAllHotkey_PreviewKeyDown" />
+            </StackPanel>
+            
         </StackPanel>
         <!-- ScrollViewer: supaya daftar bisa di-scroll kalau jendela terlalu pendek -->
         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -69,7 +77,54 @@
                                  Text="{Binding OutMs, UpdateSourceTrigger=PropertyChanged}"/>
                                 <TextBlock Text="ms" VerticalAlignment="Center" Margin="4,0,0,0"/>
                             </StackPanel>
+                            
+                            <!-- Pengaturan Chroma Key -->
+                            <StackPanel Orientation="Horizontal" Margin="24,4,0,0">
+                                <CheckBox Content="Chroma Key" IsChecked="{Binding ChromaEnabled}" VerticalAlignment="Center"/>
+                                
+                                <!-- Warna yang dibuang (Chroma Color) -->
+                                <TextBlock Text="Warna:" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                <TextBox Width="70" Margin="6,0,0,0" MaxHeight="7"
+                                           Text="{Binding ChromaColor, UpdateSourceTrigger=PropertyChanged}" />
+                                
+                                <!-- Slider Toleransi (Chroma Similarity) -->
+                                <TextBlock Text="Toleransi:" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                <Slider Width="90" Minimum="0" Maximum="0.6" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Value="{Binding ChromaSimilarity}" />
+                                
+                                <!-- Slider Kehalusan tepi: 0 sampai 0.3 (Chroma Smoothness) -->
+                                <TextBlock Text="Kehalusan:" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                <Slider Width="90" Minimum="0" Maximum="0.3" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Value="{Binding ChromaSmoothness}" />
+                            </StackPanel>
+                            
+                            <!-- Atur Ukuran, Posisi, Opacity Dan Loop -->
+                            <StackPanel Orientation="Horizontal" Margin="24,4,0,0">
+                                <!-- AutoToolTipPlacement: saat slider digeser, angkanya muncul di atas slider -->
+                                <TextBlock Text="Ukuran:" VerticalAlignment="Center"/>
+                                <Slider Width="80" Minimum="10" Maximum="100" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"
+                                    Value="{Binding Size}"/>
 
+                                <TextBlock Text="X:" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                <Slider Width="80" Minimum="0" Maximum="100" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"
+                                    Value="{Binding PosX}"/>
+
+                                <TextBlock Text="Y:" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                <Slider Width="80" Minimum="0" Maximum="100" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"
+                                    Value="{Binding PosY}"/>
+
+                                <TextBlock Text="Transp.:" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                <Slider Width="80" Minimum="0" Maximum="1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="2"
+                                    Value="{Binding Opacity}"/>
+
+                                <CheckBox Content="Loop" IsChecked="{Binding Loop}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+
+                                <CheckBox Content="Eksklusif" IsChecked="{Binding Exclusive}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            </StackPanel>
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

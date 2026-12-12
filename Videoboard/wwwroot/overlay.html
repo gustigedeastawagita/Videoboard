@@ -1,109 +1,286 @@
 <!DOCTYPE html>
 <html>
-	<head>
-		<meta charset="utf-8">
-		<title>Overlay</title>
-		<style>
-			/* Halaman transparan penuh, supaya hanya videonya yang terlihat di OBS */
-			html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
-			/* Semua video menumpuk di posisi yang sama dan memenuhi layar */
-			video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-		</style>
-	</head>
-	<body>
-		<script>
-			// layers = daftar video yang sedang tampil. Kuncinya nomor slot, nilainya elemen <video>.
-			const layers = new Map();
-			let z = 1;   // penghitung urutan tumpukan: video yang baru diputar selalu di atas
+<head>
+<meta charset="utf-8">
+<title>Overlay</title>
+<style>
+  /* Halaman transparan penuh, supaya hanya videonya yang terlihat di OBS */
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  /* Nilai awal: video dan canvas memenuhi layar. Ukuran dan posisi sebenarnya
+     diatur lewat fungsi applyLayout di bawah. */
+  video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  /* Video "sumber" untuk chroma key: tetap diputar tapi disembunyikan,
+     yang ditampilkan adalah canvas hasil olahan */
+  video.src-only { inset: auto; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<script>
+// layers = daftar yang sedang tampil. Kuncinya nomor slot, nilainya objek "layer":
+//   v = elemen <video>, el = elemen yang terlihat (video, atau canvas kalau chroma key),
+//   chroma = parameter chroma key, outType/outMs = transisi keluar, dst.
+const layers = new Map();
+let z = 1;   // penghitung urutan tumpukan: yang baru diputar selalu di atas
 
-			// Daftar efek transisi. Setiap efek ditulis sebagai [kondisi awal, kondisi akhir] versi MASUK.
-			// Untuk efek KELUAR, animasinya diputar terbalik (direction: 'reverse'),
-			// jadi "slide-left" masuk dari kiri dan keluar ke kiri.
-			const EFFECTS = {
-			'fade':        [{ opacity: 0 }, { opacity: 1 }],
-			'slide-left':  [{ transform: 'translateX(-100%)' }, { transform: 'translateX(0)' }],
-			'slide-right': [{ transform: 'translateX(100%)' },  { transform: 'translateX(0)' }],
-			'slide-up':    [{ transform: 'translateY(100%)' },  { transform: 'translateY(0)' }],
-			'slide-down':  [{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }],
-			'zoom':        [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }]
-			};
+// Kondisi AWAL tiap efek transisi (saat masuk). Saat keluar, animasinya diputar terbalik.
+// "vw" dan "vh" = lebar dan tinggi layar, jadi geseran selalu mulai dari luar layar.
+const EFFECTS = {
+  'fade':        { opacity: 0 },
+  'slide-left':  { transform: 'translateX(-100vw)' },
+  'slide-right': { transform: 'translateX(100vw)' },
+  'slide-up':    { transform: 'translateY(100vh)' },
+  'slide-down':  { transform: 'translateY(-100vh)' },
+  'zoom':        { transform: 'scale(0)', opacity: 0 }
+};
 
-			// Sambung ke app lewat WebSocket, dan sambung ulang otomatis kalau putus
-			function connect() {
-				const ws = new WebSocket(`ws://${location.host}/ws`);
-				ws.onmessage = e => {
-					const m = JSON.parse(e.data);                              // ubah teks JSON jadi objek
-					if (m.type === 'play') play(m);                            // putar video
-					if (m.type === 'stop') hide(m.slot);                       // hentikan satu slot (dengan transisi keluar)
-					if (m.type === 'stopall') [...layers.keys()].forEach(hide);// hentikan semua
-					if (m.type === 'settings') {                               // volume/mute berubah saat video jalan
-					const v = layers.get(m.slot);
-					if (v) { v.volume = m.volume; v.muted = m.muted; }
-					}
-				};
-				ws.onclose = () => setTimeout(connect, 1000);
-			}
+// Susun keyframe LENGKAP untuk sebuah efek: dari kondisi efek, menuju kondisi normal elemen
+// (transparansi sesuai pengaturan, tanpa transform). Semuanya ditulis eksplisit
+// supaya hasilnya sama di semua versi browser.
+function fxFrames(type, opacity) {
+  return [EFFECTS[type], { opacity: opacity, transform: 'none' }];
+}
 
-			// Putar video di sebuah slot
-			function play(m) {
-				// Kalau slot ini masih punya video lama, hapus langsung tanpa transisi lalu ganti dengan yang baru
-				const old = layers.get(m.slot);
-				if (old) remove(m.slot, old);
+// Ubah "#RRGGBB" menjadi [r, g, b] dengan angka 0.0 - 1.0 (format yang dipakai WebGL)
+function parseHex(hex) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return [0, 1, 0];                          // kalau tidak valid, pakai hijau
+  return [1, 2, 3].map(i => parseInt(m[i], 16) / 255);
+}
 
-				const v = document.createElement('video');   // buat elemen video baru
-				v.style.zIndex = ++z;                        // taruh paling atas
-				v.volume = m.volume;
-				v.muted = m.muted;
-				v.src = m.url + '?t=' + Date.now();          // "?t=..." supaya browser tidak memakai video lama dari cache
+// Atur ukuran, posisi, dan transparansi sebuah elemen.
+// Elemen dibuat berupa kotak (size% x size%) dengan titik tengah di (posX%, posY%).
+// Isi videonya tetap proporsional di dalam kotak itu (object-fit: contain).
+function applyLayout(el, m) {
+  el.style.width = m.size + '%';
+  el.style.height = m.size + '%';
+  el.style.right = 'auto';                           // lepas pengaruh "inset: 0" dari CSS
+  el.style.bottom = 'auto';
+  el.style.left = (m.posX - m.size / 2) + '%';       // geser supaya titik tengahnya di posX
+  el.style.top = (m.posY - m.size / 2) + '%';        // geser supaya titik tengahnya di posY
+  el.style.opacity = m.opacity;
+}
 
-				// Simpan pengaturan transisi keluar di elemen video ini (dipakai nanti oleh fungsi hide)
-				v._outType = m.outType;
-				v._outMs = m.outMs;
+// Sambung ke app lewat WebSocket, dan sambung ulang otomatis kalau putus
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);                                // ubah teks JSON jadi objek
+    if (m.type === 'play') play(m);                              // putar video
+    if (m.type === 'stop') hide(m.slot);                         // hentikan satu slot (dengan transisi keluar)
+    if (m.type === 'stopall') [...layers.keys()].forEach(hide);  // hentikan semua
+    if (m.type === 'settings') {                                 // pengaturan berubah saat video jalan
+      const L = layers.get(m.slot);
+      if (!L) return;
+      L.v.volume = m.volume;
+      L.v.muted = m.muted;
+      L.v.loop = !!m.loop;                                       // update loop
+      applyLayout(L.el, m);                                      // update ukuran, posisi, transparansi
+      if (L.chroma) {                                            // update parameter chroma secara langsung
+        L.chroma.color = parseHex(m.chromaColor);
+        L.chroma.sim = m.chromaSim;
+        L.chroma.smooth = m.chromaSmooth;
+      }
+    }
+  };
+  ws.onclose = () => setTimeout(connect, 1000);
+}
 
-				// Kalau video selesai atau error, hapus
-				v.onended = () => remove(m.slot, v);
-				v.onerror = () => remove(m.slot, v);
+// Buat canvas WebGL yang menggambar ulang video sambil membuang warna kunci.
+// Mengembalikan elemen canvas (atau null kalau WebGL tidak tersedia).
+function createChroma(L) {
+  const v = L.v;
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true });
+  if (!gl) return null;
 
-				// Cek sisa waktu video setiap 50 ms. Begitu sisa waktunya sama dengan durasi transisi keluar,
-				// mulai transisi keluar supaya selesai tepat saat video berakhir.
-				if (EFFECTS[m.outType] && m.outMs > 0) {
-					v._timer = setInterval(() => {
-					if (v.duration && v.duration - v.currentTime <= m.outMs / 1000) hide(m.slot);
-					}, 50);
-				}
+  // Vertex shader: menggambar satu persegi penuh dan menghitung koordinat tekstur (uv)
+  const vsSrc = `
+    attribute vec2 p;
+    varying vec2 uv;
+    void main() { uv = (p + 1.0) * 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
 
-				document.body.appendChild(v);   // tampilkan di halaman
-				layers.set(m.slot, v);          // catat di daftar layer
+  // Fragment shader: dijalankan untuk SETIAP piksel.
+  // Hitung jarak warna piksel ke warna kunci (di ruang warna CbCr, yang mengabaikan terang-gelap),
+  // lalu ubah jarak itu jadi transparansi (alpha): dekat = transparan, jauh = tampil.
+  const fsSrc = `
+    precision mediump float;
+    varying vec2 uv;
+    uniform sampler2D tex;      // gambar frame video
+    uniform vec3 keyColor;      // warna yang dibuang
+    uniform float similarity;   // toleransi
+    uniform float smoothness;   // kehalusan tepi
+    vec2 cbcr(vec3 c) {
+      return vec2(-0.169 * c.r - 0.331 * c.g + 0.500 * c.b + 0.5,
+                   0.500 * c.r - 0.419 * c.g - 0.081 * c.b + 0.5);
+    }
+    void main() {
+      vec4 c = texture2D(tex, uv);
+      float d = distance(cbcr(c.rgb), cbcr(keyColor));
+      float a = smoothstep(similarity, similarity + smoothness + 0.0001, d);
+      gl_FragColor = vec4(c.rgb * a, a);   // dikali alpha karena canvas memakai premultiplied alpha
+    }`;
 
-				// Jalankan animasi masuk (kalau ada efeknya dan durasinya lebih dari 0)
-				const fx = EFFECTS[m.inType];
-				if (fx && m.inMs > 0) v.animate(fx, { duration: m.inMs, easing: 'ease-out' });
+  // Fungsi kecil untuk mengompilasi satu shader
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
 
-				v.play().catch(() => {});       // mulai putar (error autoplay diabaikan)
-			}
+  // Persegi penuh dari 2 segitiga (4 titik pojok)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
-			// Sembunyikan video dengan transisi keluar, lalu hapus
-			function hide(slot) {
-				const v = layers.get(slot);
-				if (!v || v._leaving) return;   // tidak ada video, atau sudah dalam proses keluar
-				v._leaving = true;
+  // Tekstur tempat frame video ditaruh sebelum digambar
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);   // balik sumbu Y supaya gambar tidak terbalik
 
-				const fx = EFFECTS[v._outType];
-				if (!fx || !(v._outMs > 0)) { remove(slot, v); return; }   // tanpa efek: langsung hapus
+  // Lokasi variabel (uniform) di shader, supaya nilainya bisa kita isi dari JavaScript
+  const uKey = gl.getUniformLocation(prog, 'keyColor');
+  const uSim = gl.getUniformLocation(prog, 'similarity');
+  const uSmooth = gl.getUniformLocation(prog, 'smoothness');
 
-				// Putar animasi terbalik. fill: 'forwards' menahan kondisi akhir (tidak terlihat) sampai dihapus.
-				const a = v.animate(fx, { duration: v._outMs, direction: 'reverse', easing: 'ease-in', fill: 'forwards' });
-				a.onfinish = () => remove(slot, v);   // setelah animasi selesai, hapus videonya
-			}
+  let raf;
+  // Dipanggil setiap frame layar: salin frame video ke tekstur lalu gambar dengan shader
+  function draw() {
+    if (v.readyState >= 2 && v.videoWidth) {     // pastikan frame video sudah siap
+      if (canvas.width !== v.videoWidth) {       // samakan ukuran canvas dengan ukuran asli video
+        canvas.width = v.videoWidth;
+        canvas.height = v.videoHeight;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+      }
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+      const c = L.chroma;                        // baca parameter terbaru (bisa berubah saat video jalan)
+      gl.uniform3f(uKey, c.color[0], c.color[1], c.color[2]);
+      gl.uniform1f(uSim, c.sim);
+      gl.uniform1f(uSmooth, c.smooth);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    raf = requestAnimationFrame(draw);           // jadwalkan frame berikutnya
+  }
+  draw();
 
-			// Hapus video dari halaman dan dari daftar
-			function remove(slot, v) {
-				clearInterval(v._timer);                       // hentikan timer pengecek sisa waktu
-				v.remove();                                    // hapus elemen dari halaman
-				if (layers.get(slot) === v) layers.delete(slot);   // hapus dari daftar (kalau masih video yang sama)
-			}
+  // Fungsi pembersih: hentikan gambar ulang dan lepas "context" WebGL
+  // (browser membatasi jumlah context, jadi harus dilepas)
+  L.stopGL = () => {
+    cancelAnimationFrame(raf);
+    const ext = gl.getExtension('WEBGL_lose_context');
+    if (ext) ext.loseContext();
+  };
+  return canvas;
+}
 
-			connect();
-		</script>
-	</body>
+// Putar video di sebuah slot
+function play(m) {
+  if (m.exclusive) {
+    [...layers.keys()].filter(s => s !== m.slot).forEach(hide);
+  }
+
+
+  // Kalau slot ini masih punya video lama, hapus langsung tanpa transisi
+  const old = layers.get(m.slot);
+  if (old) remove(m.slot, old);
+
+  const v = document.createElement('video');
+  v.volume = m.volume;
+  v.muted = m.muted;
+  v.loop = !!m.loop;                    // loop: ulangi terus kalau true
+  v.preload = 'auto';                   // muat videonya secepat mungkin
+  v.src = m.url + '?t=' + Date.now();   // "?t=..." supaya tidak memakai video lama dari cache
+
+  // L = data satu layer
+  const L = { v, el: v, chroma: null, stopGL: null, timer: null,
+              leaving: false, outType: m.outType, outMs: m.outMs };
+
+  // Kalau chroma key nyala, coba buat canvas pengolah
+  if (m.chromaEnabled) {
+    L.chroma = { color: parseHex(m.chromaColor), sim: m.chromaSim, smooth: m.chromaSmooth };
+    const canvas = createChroma(L);
+    if (canvas) {
+      v.className = 'src-only';              // video asli disembunyikan
+      document.body.appendChild(v);          // tetap ada di halaman supaya terus diputar
+      L.el = canvas;                         // yang tampil adalah canvas
+    } else {
+      L.chroma = null;                       // WebGL gagal: tampilkan video biasa
+    }
+  }
+
+  L.el.style.zIndex = ++z;                   // taruh paling atas
+  L.el.style.visibility = 'hidden';          // SEMBUNYIKAN dulu sampai frame pertama video siap
+  document.body.appendChild(L.el);           // pasang di halaman
+  applyLayout(L.el, m);                      // terapkan ukuran, posisi, dan transparansi
+
+  layers.set(m.slot, L);
+
+  // Kalau video selesai atau error, hapus (dengan loop, "ended" tidak pernah terjadi)
+  v.onended = () => remove(m.slot, L);
+  v.onerror = () => remove(m.slot, L);
+
+  // Cek sisa waktu setiap 50 ms; mulai transisi keluar supaya selesai tepat saat video berakhir.
+  // Tidak dipakai kalau loop, karena video tidak pernah "berakhir" (berhenti hanya lewat tombol Stop).
+  if (!m.loop && EFFECTS[m.outType] && m.outMs > 0) {
+    L.timer = setInterval(() => {
+      if (v.duration && v.duration - v.currentTime <= m.outMs / 1000) hide(m.slot);
+    }, 50);
+  }
+
+  // Dipanggil saat frame pertama video sudah siap ditampilkan.
+  // Baru di sini video ditampilkan, animasi masuk dimulai, dan video mulai diputar.
+  v.onloadeddata = () => {
+    if (layers.get(m.slot) !== L) return;    // sudah diganti atau dihapus selagi menunggu
+    L.el.style.visibility = 'visible';       // tampilkan
+
+    // Animasi masuk. "fill: backwards" = elemen sudah berada di kondisi awal sejak animasi dijadwalkan
+    if (EFFECTS[m.inType] && m.inMs > 0) {
+      L.el.animate(fxFrames(m.inType, m.opacity),
+                   { duration: m.inMs, easing: 'ease-out', fill: 'backwards' });
+    }
+    v.play().catch(() => {});                // mulai putar (error autoplay diabaikan)
+  };
+}
+
+// Sembunyikan dengan transisi keluar, lalu hapus
+function hide(slot) {
+  const L = layers.get(slot);
+  if (!L || L.leaving) return;
+  L.leaving = true;
+
+  if (!EFFECTS[L.outType] || !(L.outMs > 0)) { remove(slot, L); return; }   // tanpa efek: langsung hapus
+
+  // Ambil transparansi yang sedang dipakai elemen, supaya keluarnya mulus dari kondisi itu
+  const op = parseFloat(L.el.style.opacity);
+  const current = isNaN(op) ? 1 : op;
+
+  // Putar animasi terbalik: dari kondisi normal menuju kondisi efek.
+  // fill: 'forwards' menahan kondisi akhir (tak terlihat) sampai elemen dihapus.
+  const a = L.el.animate(fxFrames(L.outType, current),
+                         { duration: L.outMs, direction: 'reverse', easing: 'ease-in', fill: 'forwards' });
+  a.onfinish = () => remove(slot, L);
+}
+
+// Hapus semua elemen sebuah layer dan bersihkan sumber dayanya
+function remove(slot, L) {
+  clearInterval(L.timer);                    // hentikan timer pengecek sisa waktu
+  if (L.stopGL) L.stopGL();                  // hentikan WebGL (kalau chroma key)
+  L.v.pause();                               // hentikan video (juga suaranya)
+  L.v.remove();                              // hapus video dari halaman
+  if (L.el !== L.v) L.el.remove();           // hapus canvas dari halaman
+  if (layers.get(slot) === L) layers.delete(slot);
+}
+
+connect();
+</script>
+</body>
 </html>

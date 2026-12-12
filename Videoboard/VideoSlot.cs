@@ -52,6 +52,128 @@ public class VideoSlot : INotifyPropertyChanged
         set { _muted = value; SettingsChanged?.Invoke(this); }
     }
 
+    // Chroma Key = Menghapus background untuk green screen
+    private bool _chromaEnabled;
+    public bool ChromaEnabled
+    {
+        get => _chromaEnabled;
+        set { 
+            _chromaEnabled = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Select warnanya
+    private string _chromaColor = "#00FF00";
+    public string ChromaColor
+    {
+        get => _chromaColor;
+        set
+        {
+            // Hanya terima format hex "# + 6 karakter"
+            // Kalau belum lengkap, maka dia pake nilai atau warna lama
+            if (!System.Text.RegularExpressions.Regex.IsMatch(value ?? "", "^#[0-9A-Fa-f]{6}$")) return;
+            _chromaColor = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Toleransi, makin banyak warna yang mirip hijau yang ikut dibuang
+    private double _chromaSimilarity = 0.30;
+    public double ChromaSimilarity
+    {
+        get => _chromaSimilarity;
+        set
+        {
+            _chromaSimilarity = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Kehalusan tepi, semakin besar, semakin lembut
+    private double _chromaSmoothness = 0.10;
+    public double ChromaSmoothness
+    {
+        get => _chromaSmoothness;
+        set
+        {
+            _chromaSmoothness = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Ukuran video
+    private double _size = 100;
+    public double Size
+    {
+        get => _size;
+        set
+        {
+            _size = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Posisi Titik Tengah Video Secara Horizontal
+    private double _posX = 50;
+    public double PosX
+    {
+        get => _posX;
+        set
+        {
+            _posX = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Posisi Titik Tengah Video Secara Vertical
+    private double _posY = 50;
+    public double PosY
+    {
+        get => _posY;
+        set
+        {
+            _posY = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Opacity / Tranparansi Video
+    private double _opacity = 1.0;
+    public double Opacity
+    {
+        get => _opacity;
+        set
+        {
+            _opacity = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Looping Video
+    private bool _loop;
+    public bool Loop
+    {
+        get => _loop;
+        set
+        {
+            _loop = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
+    // Ekslusif : true = saat video ini diputar, semua video lain otomatis disembunyikan
+    private bool _exclusive;
+    public bool Exclusive
+    {
+        get => _exclusive;
+        set
+        {
+            _exclusive = value;
+            SettingsChanged?.Invoke(this);
+        }
+    }
+
     // Daftar Transisi "static" artinya 1 daftar ini dipake bersamaan
     public static string[] TransitionTypes { get; } =
         { "none", "fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom" };
