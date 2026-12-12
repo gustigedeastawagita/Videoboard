@@ -162,8 +162,10 @@
                                     <ColumnDefinition Width="30"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Appear" VerticalAlignment="Center" FontSize="12"/>
-                                <ComboBox Grid.Column="1" ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
-                                          SelectedItem="{Binding InType}"/>
+                                <ComboBox Grid.Column="1"
+                                      Style="{StaticResource Dropdown}"
+                                      ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
+                                      SelectedItem="{Binding InType}"/>
                                 <TextBox Grid.Column="2" Style="{StaticResource Input}" Margin="8,0,0,0" Padding="8,6"
                                          MaxLength="5" PreviewTextInput="NumberOnly_PreviewTextInput"
                                          Text="{Binding InMs, UpdateSourceTrigger=PropertyChanged}"/>
@@ -178,8 +180,10 @@
                                     <ColumnDefinition Width="30"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Disappear" VerticalAlignment="Center" FontSize="12"/>
-                                <ComboBox Grid.Column="1" ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
-                                          SelectedItem="{Binding OutType}"/>
+                                <ComboBox Grid.Column="1"
+                                      Style="{StaticResource Dropdown}"
+                                      ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
+                                      SelectedItem="{Binding OutType}"/>
                                 <TextBox Grid.Column="2" Style="{StaticResource Input}" Margin="8,0,0,0" Padding="8,6"
                                          MaxLength="5" PreviewTextInput="NumberOnly_PreviewTextInput"
                                          Text="{Binding OutMs, UpdateSourceTrigger=PropertyChanged}"/>
