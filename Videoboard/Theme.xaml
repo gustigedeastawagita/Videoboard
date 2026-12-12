@@ -1,0 +1,246 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== WARNA UTAMA (ubah di sini kalau mau ganti tema) ===== -->
+    <SolidColorBrush x:Key="InkBrush" Color="#1E1B3A"/>
+    <!-- biru tua: teks dan border -->
+    <SolidColorBrush x:Key="PurpleBrush" Color="#6C4FE0"/>
+    <!-- ungu utama -->
+    <SolidColorBrush x:Key="PurpleSoftBrush" Color="#EEEAFF"/>
+    <!-- ungu muda -->
+    <SolidColorBrush x:Key="BgBrush" Color="#F8F8FC"/>
+    <!-- latar halaman -->
+    <SolidColorBrush x:Key="MutedBrush" Color="#6B6A80"/>
+    <!-- teks abu-abu -->
+    <SolidColorBrush x:Key="LineBrush" Color="#E4E2EF"/>
+    <!-- garis tipis -->
+    <SolidColorBrush x:Key="GreenBrush" Color="#37B678"/>
+    <!-- hijau status -->
+
+    <!-- ===== KARTU: border tebal + bayangan keras di kanan-bawah ===== -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="White"/>
+        <Setter Property="BorderBrush" Value="{StaticResource InkBrush}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="CornerRadius" Value="16"/>
+        <Setter Property="Effect">
+            <Setter.Value>
+                <!-- BlurRadius=0 membuat bayangan tegas (tidak kabur); Direction=315 = kanan-bawah -->
+                <DropShadowEffect Color="#1E1B3A" BlurRadius="0" ShadowDepth="4" Direction="315" Opacity="1"/>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== TOMBOL UTAMA (ungu) ===== -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Padding" Value="18,10"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{StaticResource PurpleBrush}"
+                            BorderBrush="{StaticResource InkBrush}" BorderThickness="2"
+                            CornerRadius="12" Padding="{TemplateBinding Padding}">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#3B2A8F" BlurRadius="0" ShadowDepth="3" Direction="270" Opacity="1"/>
+                        </Border.Effect>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#7A60EA"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== TOMBOL OUTLINE (putih, border tebal) ===== -->
+    <Style x:Key="OutlineButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Padding" Value="16,9"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="White"
+                            BorderBrush="{StaticResource InkBrush}" BorderThickness="2"
+                            CornerRadius="12" Padding="{TemplateBinding Padding}">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#1E1B3A" BlurRadius="0" ShadowDepth="3" Direction="270" Opacity="1"/>
+                        </Border.Effect>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#F4F2FF"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== TOMBOL "DATAR": tanpa tampilan sendiri, hanya area yang bisa diklik (dipakai di kartu) ===== -->
+    <Style x:Key="FlatButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <!-- Background transparan tetap bisa diklik (asal bukan "tanpa background") -->
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== KOTAK ISIAN (TextBox) membulat ===== -->
+    <Style x:Key="Input" TargetType="TextBox">
+        <Setter Property="Padding" Value="12,10"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" Background="White" BorderBrush="#CFCDE0"
+                            BorderThickness="2" CornerRadius="12">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- saat kotak sedang aktif diketik, border berubah ungu -->
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource PurpleBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== TAB NAVIGASI di header (Video board / OBS settings) ===== -->
+    <Style x:Key="NavTab" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <!-- garis bawah 3px muncul (ungu) kalau tab ini sedang aktif -->
+                    <Border x:Name="Bd" Padding="18,0" BorderThickness="0,0,0,3"
+                            BorderBrush="Transparent" Background="Transparent">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource PurpleBrush}"/>
+                            <Setter Property="Foreground" Value="{StaticResource PurpleBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- ===== SAKLAR (toggle): dipakai di CheckBox, contoh Style="{StaticResource Switch}" ===== -->
+    <Style x:Key="Switch" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <!-- jalur saklar -->
+                    <Border x:Name="Track" Width="46" Height="26" CornerRadius="13"
+                            Background="#E4E2EF" BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                        <!-- bulatan yang bergeser -->
+                        <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="White"
+                                 Stroke="{StaticResource InkBrush}" StrokeThickness="2"
+                                 HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- saat menyala: jalur hijau, bulatan pindah ke kanan -->
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{StaticResource GreenBrush}"/>
+                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== SLIDER: bagian-bagian kecilnya (urutan penting: harus di atas style Slider) ===== -->
+    <!-- bagian kiri jalur (sudah terisi) = ungu -->
+    <Style x:Key="SliderFillButton" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Height="8" CornerRadius="4" Background="{StaticResource PurpleBrush}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- bagian kanan jalur (belum terisi) = abu muda -->
+    <Style x:Key="SliderRestButton" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Height="8" CornerRadius="4" Background="#E4E2EF"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- bulatan penggeser -->
+    <Style x:Key="SliderThumbStyle" TargetType="Thumb">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Ellipse Width="20" Height="20" Fill="{StaticResource PurpleBrush}"
+                             Stroke="White" StrokeThickness="3"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- style Slider tanpa x:Key = otomatis berlaku untuk SEMUA slider di app -->
+    <Style TargetType="Slider">
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Track x:Name="PART_Track" VerticalAlignment="Center">
+                        <Track.DecreaseRepeatButton>
+                            <RepeatButton Style="{StaticResource SliderFillButton}" Command="Slider.DecreaseLarge"/>
+                        </Track.DecreaseRepeatButton>
+                        <Track.Thumb>
+                            <Thumb Style="{StaticResource SliderThumbStyle}"/>
+                        </Track.Thumb>
+                        <Track.IncreaseRepeatButton>
+                            <RepeatButton Style="{StaticResource SliderRestButton}" Command="Slider.IncreaseLarge"/>
+                        </Track.IncreaseRepeatButton>
+                    </Track>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

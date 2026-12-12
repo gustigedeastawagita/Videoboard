@@ -1,134 +1,290 @@
 ﻿<Window x:Class="Videoboard.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:Videoboard"
-        mc:Ignorable="d"
-        Title="Overlay Controller" Height="720" Width="1280"
-        Closing="Window_Closing">
-    <DockPanel Margin="12">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <TextBlock x:Name="StatusText" Text="Server: Mati!" />
-            <TextBlock Text="URL untuk OBS: http://localhost:5000/overlay.html" />
-            
-            <!-- Button Stop Semuanya -->
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <Button Content="Stop Semua" Width="100" Click="StopAll_Click" />
-                <TextBlock Text="Shortcut:" VerticalAlignment="Center" Margin="12,0,0,0" />
-                <!-- Kotak shortcut: klik, lalu tekan kombinasi tombol. Esc/Delete untuk menghapus -->
-                <TextBox x:Name="StopAllHotkeyBox" Width="170" Margin="6,0,0,0" IsReadOnly="False"
-                         PreviewKeyDown="StopAllHotkey_PreviewKeyDown" />
-            </StackPanel>
-            
-        </StackPanel>
-        <!-- ScrollViewer: supaya daftar bisa di-scroll kalau jendela terlalu pendek -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl x:Name="SlotList">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <!-- Satu slot = dua baris, ditumpuk vertikal -->
-                        <StackPanel Margin="0,0,0,10">
+        Title="ClipPop!" Height="780" Width="1280" MinWidth="1000" MinHeight="620"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource InkBrush}"
+        FontFamily="Segoe UI" Closing="Window_Closing">
 
-                            <!-- BARIS 1: nomor, nama video, tombol, shortcut, volume, mute -->
+    <Window.Resources>
+
+        <!-- ===== KARTU VIDEO (slot yang sudah berisi video) ===== -->
+        <DataTemplate x:Key="VideoCard">
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Area gambar: klik = putar video -->
+                    <Button Style="{StaticResource FlatButton}" Click="Play_Click">
+                        <Border Background="{Binding Accent}" CornerRadius="14,14,0,0">
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="24"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="60"/>
-                                    <ColumnDefinition Width="50"/>
-                                    <ColumnDefinition Width="50"/>
-                                    <ColumnDefinition Width="170"/>
-                                    <ColumnDefinition Width="90"/>
-                                    <ColumnDefinition Width="60"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Number}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Display}" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
-                                <Button Grid.Column="2" Content="Pilih" Click="Pick_Click"/>
-                                <Button Grid.Column="3" Content="Play" Margin="4,0,0,0" Click="Play_Click"/>
-                                <Button Grid.Column="4" Content="Stop" Margin="4,0,0,0" Click="Stop_Click"/>
-                                <TextBox Grid.Column="5" IsReadOnly="True" Margin="8,0,0,0"
-                                 Text="{Binding HotkeyText, Mode=OneWay}"
-                                 PreviewKeyDown="Hotkey_PreviewKeyDown"/>
-                                <Slider Grid.Column="6" Minimum="0" Maximum="1" Value="{Binding Volume}"
-                                VerticalAlignment="Center" Margin="8,0,0,0"/>
-                                <CheckBox Grid.Column="7" Content="Mute" IsChecked="{Binding Muted}"
-                                  VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                <!-- segitiga besar samar sebagai pengganti gambar (sementara) -->
+                                <Path Data="M0,0 L0,46 L40,23 Z" Fill="White" Opacity="0.35"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                <!-- lencana play kecil di kiri bawah -->
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12"
+                                        Width="38" Height="34" CornerRadius="9"
+                                        Background="{StaticResource InkBrush}" BorderBrush="White" BorderThickness="2">
+                                    <Path Data="M0,0 L0,12 L10,6 Z" Fill="White"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+
+                                <!-- lencana durasi di kanan bawah (disembunyikan kalau durasi belum terbaca) -->
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
+                                        Padding="8,3" CornerRadius="7" Background="#E61E1B3A">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DurationText}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding DurationText}" Foreground="White"
+                                               FontSize="11" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Button>
+
+                    <!-- Bagian bawah: judul, nomor slot, menu -->
+                    <Border Grid.Row="1" Padding="16,12"
+                            BorderBrush="{StaticResource InkBrush}" BorderThickness="0,2,0,0">
+                        <Grid>
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,90,0">
+                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="Overlay video" FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <!-- nomor slot -->
+                                <Border Width="28" Height="26" CornerRadius="7" Background="#F3F2F9"
+                                        BorderBrush="{StaticResource LineBrush}" BorderThickness="2">
+                                    <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{StaticResource MutedBrush}"/>
+                                </Border>
+
+                                <!-- tombol titik tiga -> membuka menu -->
+                                <Button Style="{StaticResource FlatButton}" Margin="8,0,0,0" Padding="6,4"
+                                        Click="Menu_Click">
+                                    <TextBlock Text="•••" FontSize="14" FontWeight="Bold"
+                                               Foreground="{StaticResource MutedBrush}"/>
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Edit" Click="Edit_Click"/>
+                                            <MenuItem Header="Stop" Click="StopItem_Click"/>
+                                            <Separator/>
+                                            <MenuItem Header="Remove video" Click="Remove_Click"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- ===== KARTU KOSONG (garis putus-putus + tombol "Add a video") ===== -->
+        <DataTemplate x:Key="EmptyCard">
+            <Button Style="{StaticResource FlatButton}" Click="AddCard_Click">
+                <Grid>
+                    <Rectangle Stroke="#A9A7BD" StrokeThickness="2" StrokeDashArray="4 3"
+                               RadiusX="16" RadiusY="16" Fill="#FBFBFE"/>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Width="64" Height="64" CornerRadius="16" Background="White"
+                                BorderBrush="#4A4766" BorderThickness="2" HorizontalAlignment="Center">
+                            <Path Data="M12,0 V24 M0,12 H24" Stroke="{StaticResource InkBrush}" StrokeThickness="3"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Add a video" FontSize="16" FontWeight="Bold"
+                                   Foreground="#8C8AA3" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                        <TextBlock Text="{Binding Number, StringFormat=SLOT {0}}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="#A9A7BD" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Button>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="68"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== HEADER: logo, tab, status ===== -->
+        <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,2">
+            <Grid Margin="28,0">
+                <!-- logo + nama app -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Border Width="42" Height="34" CornerRadius="10" Background="{StaticResource PurpleBrush}"
+                            BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                        <Path Data="M0,0 L0,12 L10,6 Z" Fill="White"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="ClipPop!" FontSize="24" FontWeight="ExtraBold" Margin="12,0,0,0"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- tab -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <RadioButton x:Name="TabBoard" Style="{StaticResource NavTab}" Content="Video board"
+                                 IsChecked="True" Checked="Tab_Checked"/>
+                    <RadioButton x:Name="TabObs" Style="{StaticResource NavTab}" Content="OBS settings"
+                                 Checked="Tab_Checked"/>
+                </StackPanel>
+
+                <!-- status koneksi overlay (warnanya diatur dari kode) -->
+                <Border x:Name="StatusPill" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Padding="14,7" CornerRadius="12" BorderThickness="1.5"
+                        Background="#FFF4D6" BorderBrush="#F0D58A">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E0A526" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="StatusLabel" Text="Waiting for OBS" FontSize="12" FontWeight="Bold"
+                                   Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ===== HALAMAN 1: VIDEO BOARD ===== -->
+        <Grid x:Name="BoardView" Grid.Row="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="SlotList" MaxWidth="1240" Margin="0,28,0,28" HorizontalAlignment="Center">
+                    <!-- 4 kolom, tiap slot sama lebar -->
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <!-- Pilih tampilan kartu: kosong atau berisi video -->
+                            <ContentControl Content="{Binding}" Margin="10" Height="264">
+                                <ContentControl.Style>
+                                    <Style TargetType="ContentControl">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource EmptyCard}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasVideo}" Value="True">
+                                                <Setter Property="ContentTemplate" Value="{StaticResource VideoCard}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ContentControl.Style>
+                            </ContentControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ===== HALAMAN 2: OBS SETTINGS ===== -->
+        <ScrollViewer x:Name="ObsView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Width="1020" Margin="0,40,0,40" HorizontalAlignment="Center">
+                <TextBlock Text="STREAM SETUP" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"/>
+                <TextBlock Text="OBS settings" FontSize="38" FontWeight="ExtraBold" Margin="0,2,0,0"/>
+                <TextBlock Text="Connect ClipPop to your stream and tune your overlay output."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,4,0,24"/>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="24"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Kartu: Browser source -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" CornerRadius="20" Padding="24" MinHeight="250">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="46" Height="46" CornerRadius="12" Background="{StaticResource PurpleSoftBrush}"
+                                            BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                        <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                                   Foreground="{StaticResource PurpleBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Browser source" FontSize="18" FontWeight="Bold"/>
+                                        <TextBlock Text="Add this page to OBS" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <!-- penanda status (warnanya diatur dari kode) -->
+                                <Border x:Name="ObsChip" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        Padding="10,4" CornerRadius="8" Background="#FFF4D6">
+                                    <TextBlock x:Name="ObsChipText" Text="WAITING" FontSize="10" FontWeight="Bold"/>
+                                </Border>
                             </Grid>
 
-                            <!-- BARIS 2: pengaturan transisi masuk dan keluar -->
-                            <StackPanel Orientation="Horizontal" Margin="24,4,0,0">
-                                <TextBlock Text="Masuk:" VerticalAlignment="Center"/>
-                                <!-- ComboBox: pilihan efek, daftarnya diambil dari VideoSlot.TransitionTypes -->
-                                <ComboBox Width="110" Margin="6,0,0,0"
-                                  ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
-                                  SelectedItem="{Binding InType}"/>
-                                <!-- TextBox durasi (ms); UpdateSourceTrigger=PropertyChanged = nilai langsung terpakai saat mengetik -->
-                                <TextBox Width="50" Margin="6,0,0,0" MaxLength="5"
-                                 Text="{Binding InMs, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Text="ms" VerticalAlignment="Center" Margin="4,0,0,0"/>
-
-                                <TextBlock Text="Keluar:" VerticalAlignment="Center" Margin="24,0,0,0"/>
-                                <ComboBox Width="110" Margin="6,0,0,0"
-                                  ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
-                                  SelectedItem="{Binding OutType}"/>
-                                <TextBox Width="50" Margin="6,0,0,0" MaxLength="5"
-                                 Text="{Binding OutMs, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Text="ms" VerticalAlignment="Center" Margin="4,0,0,0"/>
-                            </StackPanel>
-                            
-                            <!-- Pengaturan Chroma Key -->
-                            <StackPanel Orientation="Horizontal" Margin="24,4,0,0">
-                                <CheckBox Content="Chroma Key" IsChecked="{Binding ChromaEnabled}" VerticalAlignment="Center"/>
-                                
-                                <!-- Warna yang dibuang (Chroma Color) -->
-                                <TextBlock Text="Warna:" VerticalAlignment="Center" Margin="16,0,0,0" />
-                                <TextBox Width="70" Margin="6,0,0,0" MaxHeight="7"
-                                           Text="{Binding ChromaColor, UpdateSourceTrigger=PropertyChanged}" />
-                                
-                                <!-- Slider Toleransi (Chroma Similarity) -->
-                                <TextBlock Text="Toleransi:" VerticalAlignment="Center" Margin="16,0,0,0" />
-                                <Slider Width="90" Minimum="0" Maximum="0.6" Margin="6,0,0,0" VerticalAlignment="Center"
-                                        Value="{Binding ChromaSimilarity}" />
-                                
-                                <!-- Slider Kehalusan tepi: 0 sampai 0.3 (Chroma Smoothness) -->
-                                <TextBlock Text="Kehalusan:" VerticalAlignment="Center" Margin="16,0,0,0" />
-                                <Slider Width="90" Minimum="0" Maximum="0.3" Margin="6,0,0,0" VerticalAlignment="Center"
-                                        Value="{Binding ChromaSmoothness}" />
-                            </StackPanel>
-                            
-                            <!-- Atur Ukuran, Posisi, Opacity Dan Loop -->
-                            <StackPanel Orientation="Horizontal" Margin="24,4,0,0">
-                                <!-- AutoToolTipPlacement: saat slider digeser, angkanya muncul di atas slider -->
-                                <TextBlock Text="Ukuran:" VerticalAlignment="Center"/>
-                                <Slider Width="80" Minimum="10" Maximum="100" Margin="6,0,0,0" VerticalAlignment="Center"
-                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"
-                                    Value="{Binding Size}"/>
-
-                                <TextBlock Text="X:" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                                <Slider Width="80" Minimum="0" Maximum="100" Margin="6,0,0,0" VerticalAlignment="Center"
-                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"
-                                    Value="{Binding PosX}"/>
-
-                                <TextBlock Text="Y:" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                                <Slider Width="80" Minimum="0" Maximum="100" Margin="6,0,0,0" VerticalAlignment="Center"
-                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"
-                                    Value="{Binding PosY}"/>
-
-                                <TextBlock Text="Transp.:" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                                <Slider Width="80" Minimum="0" Maximum="1" Margin="6,0,0,0" VerticalAlignment="Center"
-                                    AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="2"
-                                    Value="{Binding Opacity}"/>
-
-                                <CheckBox Content="Loop" IsChecked="{Binding Loop}" VerticalAlignment="Center" Margin="16,0,0,0"/>
-
-                                <CheckBox Content="Eksklusif" IsChecked="{Binding Exclusive}" VerticalAlignment="Center" Margin="16,0,0,0" />
-                            </StackPanel>
+                            <TextBlock Text="Overlay URL" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="OverlayUrlBox" Style="{StaticResource Input}" IsReadOnly="True"/>
+                                <Button x:Name="CopyBtn" Grid.Column="1" Content="Copy" Margin="10,0,0,0"
+                                        Style="{StaticResource OutlineButton}" Click="Copy_Click"/>
+                            </Grid>
+                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"
+                                       Text="In OBS: Sources, +, Browser. Paste the URL, set size 1920 x 1080 and tick 'Control audio via OBS'."/>
                         </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                    </Border>
+
+                    <!-- Kartu: Shortcuts -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" CornerRadius="20" Padding="24" MinHeight="250">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="46" Height="46" CornerRadius="12" Background="#FFF1BD"
+                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                    <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Shortcuts" FontSize="18" FontWeight="Bold"/>
+                                    <TextBlock Text="Global hotkeys" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock Text="Stop all videos" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
+                            <!-- Klik kotak ini, lalu tekan kombinasi tombol. Esc/Delete untuk menghapus -->
+                            <TextBox x:Name="StopAllHotkeyBox" Style="{StaticResource Input}" IsReadOnly="True"
+                                     PreviewKeyDown="StopAllHotkey_PreviewKeyDown"/>
+                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"
+                                       Text="Click the box, then press a key combination. Press Esc to clear it. Shortcuts for each video are set when you edit it."/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Tip kuning -->
+                <Border Margin="0,24,0,0" Padding="20,16" CornerRadius="16" Background="#FFF1BD"
+                        BorderBrush="#E4B93E" BorderThickness="2">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="44" Height="44" CornerRadius="12" Background="#FFE27A"
+                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                            <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Quick setup tip" FontWeight="Bold"/>
+                            <TextBlock FontSize="12" Margin="0,2,0,0"
+                                       Text="Keep the browser source at the top of your scene. The status in the header turns green once OBS loads the overlay."/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </ScrollViewer>
-    </DockPanel>
+
+        <!-- Lapisan gelap untuk di belakang modal editor (dipakai di tahap 2) -->
+        <Grid x:Name="DimLayer" Grid.RowSpan="2" Background="#991E1B3A" Visibility="Collapsed"/>
+    </Grid>
 </Window>

@@ -4,6 +4,11 @@
              xmlns:local="clr-namespace:Videoboard"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Memuat Theme.xaml supaya warna dan style-nya bisa dipakai di seluruh app -->
+                <ResourceDictionary Source="Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

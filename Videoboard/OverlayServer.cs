@@ -22,6 +22,9 @@ public class OverlayServer
     private WebApplication? _app;
     private readonly ConcurrentDictionary<Guid, WebSocket> _clients = new();
 
+    // Dipanggil setiap kali jumlah halaman overlay yang tersambung berubah
+    public event Action<int>? ClientsChanged;
+
     public async Task StartAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -50,6 +53,7 @@ public class OverlayServer
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
             var id = Guid.NewGuid();
             _clients[id] = ws;
+            ClientsChanged?.Invoke(_clients.Count);   // ada overlay baru tersambung
             var buf = new Byte[1024];
 
             try
@@ -65,7 +69,11 @@ public class OverlayServer
 
             }
 
-            finally { _clients.TryRemove(id, out _); }
+            finally
+            {
+                _clients.TryRemove(id, out _);
+                ClientsChanged?.Invoke(_clients.Count);   // overlay terputus
+            }
         });
 
         await _app.StartAsync();

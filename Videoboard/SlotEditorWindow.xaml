@@ -1,0 +1,284 @@
+﻿<Window x:Class="Videoboard.SlotEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Videoboard"
+        Title="Edit video" Width="473" Height="616"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" Foreground="{StaticResource InkBrush}"
+        KeyDown="Window_KeyDown">
+
+    <!-- Kartu putih utama. Margin 16 menyisakan ruang untuk bayangan. -->
+    <Border Style="{StaticResource Card}" CornerRadius="22" Margin="16">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <!-- header -->
+                <RowDefinition Height="*"/>
+                <!-- isi (bisa di-scroll) -->
+                <RowDefinition Height="Auto"/>
+                <!-- tombol bawah -->
+            </Grid.RowDefinitions>
+
+            <!-- ===== HEADER: judul + tombol tutup. Bisa diseret untuk memindah jendela. ===== -->
+            <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,2"
+                    Background="Transparent" MouseLeftButtonDown="Header_MouseDown">
+                <Grid Margin="28,22,22,16">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="SlotLabel" Text="SLOT 1" FontSize="11" FontWeight="Bold"
+                                   Foreground="{StaticResource PurpleBrush}"/>
+                        <TextBlock x:Name="TitleText" Text="Add a video" FontSize="26" FontWeight="ExtraBold"/>
+                    </StackPanel>
+                    <Button Content="✕" Width="42" Height="42" Padding="0" FontSize="14"
+                            HorizontalAlignment="Right" Style="{StaticResource OutlineButton}"
+                            Click="Cancel_Click"/>
+                </Grid>
+            </Border>
+
+            <!-- ===== ISI ===== -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="28,20,28,12">
+
+                    <!-- Kotak pilih file -->
+                    <Grid Height="84">
+                        <Rectangle Stroke="#A9A7BD" StrokeThickness="2" StrokeDashArray="4 3"
+                                   RadiusX="14" RadiusY="14" Fill="#FBFBFE"/>
+                        <Grid Margin="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="74" Height="56" CornerRadius="12" Background="{StaticResource PurpleSoftBrush}"
+                                    BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                <!-- ikon panah ke atas (upload) -->
+                                <Path Data="M12,17 V4 M6,10 L12,4 L18,10 M3,17 V21 H21 V17"
+                                      Stroke="{StaticResource PurpleBrush}" StrokeThickness="2.5"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="FileTitle" Text="Choose a video file" FontWeight="Bold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="FileSub" Text="MP4 or WebM" FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+                            <Button x:Name="BrowseBtn" Grid.Column="2" Content="Browse" FontSize="11"
+                                    Padding="12,6" VerticalAlignment="Center"
+                                    Style="{StaticResource OutlineButton}" Click="Browse_Click"/>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Nama tampilan -->
+                    <TextBlock Text="Display name" FontSize="12" FontWeight="SemiBold" Margin="0,20,0,6"/>
+                    <TextBox x:Name="NameBox" Style="{StaticResource Input}" MaxLength="40"
+                             Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <!-- Volume -->
+                    <Grid Margin="0,22,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="44" Height="44" CornerRadius="12" Background="{StaticResource PurpleSoftBrush}"
+                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                       Foreground="{StaticResource PurpleBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                            <Grid>
+                                <TextBlock Text="Volume" FontSize="12" FontWeight="SemiBold"/>
+                                <!-- angka persen mengikuti posisi slider -->
+                                <TextBlock HorizontalAlignment="Right" FontSize="12" FontWeight="Bold"
+                                           Foreground="{StaticResource PurpleBrush}"
+                                           Text="{Binding Value, ElementName=VolumeSlider, StringFormat={}{0:P0}}"/>
+                            </Grid>
+                            <Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" Value="{Binding Volume}" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Mute -->
+                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,2,0,0"
+                            Margin="0,18,0,0" Padding="0,14,0,0">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="Mute audio" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Play video without its sound" FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Muted}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Loop -->
+                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,2,0,0"
+                            Margin="0,14,0,0" Padding="0,14,0,0">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="Loop until stopped" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Keep this video playing on repeat" FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Loop}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- ===== ADVANCED SETTINGS (bisa dibuka-tutup) ===== -->
+                    <Expander Header="Advanced settings" Margin="0,22,0,0" FontWeight="Bold" FontSize="13">
+                        <StackPanel Margin="0,10,0,0" TextElement.FontWeight="Normal">
+
+                            <!-- Eksklusif -->
+                            <TextBlock Text="PLAYBACK" FontSize="10" FontWeight="Bold"
+                                       Foreground="{StaticResource PurpleBrush}" Margin="0,4,0,6"/>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="Exclusive" FontWeight="SemiBold" FontSize="13"/>
+                                    <TextBlock Text="Hide all other videos when this one plays" FontSize="11"
+                                               Foreground="{StaticResource MutedBrush}"/>
+                                </StackPanel>
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Exclusive}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <!-- Shortcut -->
+                            <TextBlock Text="SHORTCUT" FontSize="10" FontWeight="Bold"
+                                       Foreground="{StaticResource PurpleBrush}" Margin="0,20,0,6"/>
+                            <TextBox x:Name="HotkeyBox" Style="{StaticResource Input}" IsReadOnly="True"
+                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+                            <TextBlock Text="Click the box, then press a key combination. Esc clears it."
+                                       FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+
+                            <!-- Transisi -->
+                            <TextBlock Text="TRANSITIONS" FontSize="10" FontWeight="Bold"
+                                       Foreground="{StaticResource PurpleBrush}" Margin="0,20,0,6"/>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="30"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Appear" VerticalAlignment="Center" FontSize="12"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
+                                          SelectedItem="{Binding InType}"/>
+                                <TextBox Grid.Column="2" Style="{StaticResource Input}" Margin="8,0,0,0" Padding="8,6"
+                                         MaxLength="5" PreviewTextInput="NumberOnly_PreviewTextInput"
+                                         Text="{Binding InMs, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Grid.Column="3" Text="ms" VerticalAlignment="Center" Margin="6,0,0,0"
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="30"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Disappear" VerticalAlignment="Center" FontSize="12"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{x:Static local:VideoSlot.TransitionTypes}"
+                                          SelectedItem="{Binding OutType}"/>
+                                <TextBox Grid.Column="2" Style="{StaticResource Input}" Margin="8,0,0,0" Padding="8,6"
+                                         MaxLength="5" PreviewTextInput="NumberOnly_PreviewTextInput"
+                                         Text="{Binding OutMs, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Grid.Column="3" Text="ms" VerticalAlignment="Center" Margin="6,0,0,0"
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                            </Grid>
+
+                            <!-- Chroma key -->
+                            <TextBlock Text="CHROMA KEY" FontSize="10" FontWeight="Bold"
+                                       Foreground="{StaticResource PurpleBrush}" Margin="0,20,0,6"/>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="Remove background" FontWeight="SemiBold" FontSize="13"/>
+                                    <TextBlock Text="For green screen videos (applies next time it plays)" FontSize="11"
+                                               Foreground="{StaticResource MutedBrush}"/>
+                                </StackPanel>
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ChromaEnabled}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Grid Margin="0,10,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="110"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Color (hex)" VerticalAlignment="Center" FontSize="12"/>
+                                <TextBox Grid.Column="1" Style="{StaticResource Input}" Padding="8,6" MaxLength="7"
+                                         Text="{Binding ChromaColor, UpdateSourceTrigger=PropertyChanged}"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Tolerance" VerticalAlignment="Center" FontSize="12"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="0.6" Value="{Binding ChromaSimilarity}"
+                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="2"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Edge softness" VerticalAlignment="Center" FontSize="12"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="0.3" Value="{Binding ChromaSmoothness}"
+                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="2"/>
+                            </Grid>
+
+                            <!-- Tata letak -->
+                            <TextBlock Text="LAYOUT" FontSize="10" FontWeight="Bold"
+                                       Foreground="{StaticResource PurpleBrush}" Margin="0,20,0,6"/>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Size (%)" VerticalAlignment="Center" FontSize="12"/>
+                                <Slider Grid.Column="1" Minimum="10" Maximum="100" Value="{Binding Size}"
+                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Position X" VerticalAlignment="Center" FontSize="12"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding PosX}"
+                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Position Y" VerticalAlignment="Center" FontSize="12"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding PosY}"
+                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Opacity" VerticalAlignment="Center" FontSize="12"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Opacity}"
+                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="2"/>
+                            </Grid>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== TOMBOL BAWAH ===== -->
+            <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,2,0,0" Padding="28,16">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Style="{StaticResource OutlineButton}" Click="Cancel_Click"/>
+                    <Button Content="✓  Save video" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0"
+                            Click="Save_Click"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

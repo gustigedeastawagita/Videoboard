@@ -11,7 +11,7 @@ public class SlotData
 {
     public int Index { get; set; }          // Nomor slot (0-7)
     public string? FilePath { get; set; }   // Lokasi file video
-    public double Volume { get; set; }      // Volume 0.0 - 1.0
+    public double Volume { get; set; } = 1.0;      // Volume 0.0 - 1.0
     public bool Muted { get; set; }         // Status mute
     public Key Key { get; set; }            // Tombol shortcut (Ctrl/Alt/Shift/Win)
     public ModifierKeys Mods { get; set; }  // Tombol pendamping
@@ -29,6 +29,7 @@ public class SlotData
     public double Opacity { get; set; } = 1.0;      // Tranparansi video
     public bool Loop { get; set; }                  // Looping video
     public bool Exclusive { get; set; }             // Mode eksklusif
+    public string? DisplayName { get; set; }   // nama kartu yang dipilih pengguna
 
     // SettingsStore = tempat semua urusan simpan dan muat file pengaturan.
     // "static" artinya bisa dipanggil langsung tanpa membuat object: SettingsStore.Save(...)
@@ -59,6 +60,7 @@ public class SlotData
                 {
                     Index = s.Index,
                     FilePath = s.FilePath,
+                    DisplayName = s.DisplayName,
                     Volume = s.Volume,
                     Muted = s.Muted,
                     Key = s.Key,

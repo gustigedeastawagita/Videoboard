@@ -8,7 +8,7 @@ namespace Videoboard;
 public class AppSettings
 {
     // Shortcut untuk "Stop Semua"
-    public Key StopAllkey { get; set; } = Key.D0;
+    public Key StopAllKey { get; set; } = Key.D0;
     public ModifierKeys StopAllMods { get; set; } = ModifierKeys.Control | ModifierKeys.Alt;
 
     // Lokasi file tempat simpen settings / JSON
@@ -51,7 +51,7 @@ public class AppSettings
     // Ubah kombinasi tombol jadi teks yang enak dibaca
     public static string Describe(ModifierKeys mods, Key key)
     {
-        if (key == Key.None) return "(klik, lalu tekan tombol";
+        if (key == Key.None) return "(klik, lalu tekan tombol)";
         var s = "";
         if (mods.HasFlag(ModifierKeys.Control)) s += "Ctrl+";
         if (mods.HasFlag(ModifierKeys.Alt)) s += "Alt+";

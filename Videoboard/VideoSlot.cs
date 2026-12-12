@@ -1,42 +1,88 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-using System.ComponentModel; // untuk INotifyPropertyChanged (Memberi tahu ui kalau data berubah)
-using System.Windows.Input; // untuk membaca inputan Keyboard alias GetKey dari keyboard
+﻿using System.ComponentModel;   // INotifyPropertyChanged (memberi tahu UI kalau data berubah)
+using System.Windows.Input;    // tipe Key dan ModifierKeys (tombol keyboard)
+using System.Windows.Media;    // Brush (warna kartu)
 
 namespace Videoboard;
 
+// VideoSlot = data satu "slot" video (ada 8 slot di app)
 public class VideoSlot : INotifyPropertyChanged
 {
     // UI mendengarkan ini supaya tampilan ikut update saat data berubah
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Raise(string n) => PropertyChanged?.Invoke(this, new(n));
 
-    // Dipanggil setiap kali volume / mute berubah
-    // MainWindow akan mendengar lalu mengirimkan perubahan ke overlay
+    // Dipanggil setiap kali pengaturan yang perlu dikirim ke overlay berubah (volume, mute, chroma, dst.)
     public event Action<VideoSlot>? SettingsChanged;
 
-    public int Index { get; init; } // Nomor slot mulai dari 0 (Dipakai di kode)
-    public int Number => Index + 1; // Nomor slot mulai dari 1 (ditampilkan diui)
+    public int Index { get; init; }   // nomor slot mulai dari 0 (dipakai di kode)
+    public int Number => Index + 1;   // nomor slot mulai dari 1 (ditampilkan di UI)
 
-    // Lokasi file video di komputer
+    // ===== FILE VIDEO & TAMPILAN KARTU =====
+
+    // Lokasi file video di komputer. Null = slot kosong.
     private string? _filePath;
     public string? FilePath
     {
         get => _filePath;
-        set { 
-            _filePath = value; 
-            Raise(nameof(FilePath)); // beri tahu UI bahwa FilePath berubah
-            Raise(nameof(Display)); // nama file yang tampil di UI juga ikut berubah
+        set
+        {
+            _filePath = value;
+            Raise(nameof(FilePath));
+            Raise(nameof(HasVideo));   // kartu berganti antara "kosong" dan "ada video"
+            Raise(nameof(Title));      // judul bisa ikut berubah (kalau nama belum diisi)
         }
     }
 
-    // Teks yang ditampilkan di UI: nama file saja, atau "(kosong)" kalau belum dipilih
-    public string Display => FilePath is null ? "(kosong)" : System.IO.Path.GetFileName(FilePath);
+    // True kalau slot sudah berisi video (dipakai UI untuk memilih tampilan kartu)
+    public bool HasVideo => FilePath != null;
 
-    // Volume 0.0 (sunyi) sampai 1.0 (penuh).
-    // Setiap kali slider digeser, setter ini jalan dan memicu SettingsChanged.
+    // Nama yang dipilih pengguna (boleh kosong)
+    private string? _displayName;
+    public string? DisplayName
+    {
+        get => _displayName;
+        set { _displayName = value; Raise(nameof(DisplayName)); Raise(nameof(Title)); }
+    }
+
+    // Judul di kartu: nama pilihan pengguna, atau nama file tanpa ekstensi kalau namanya kosong
+    public string Title =>
+        !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName
+        : FilePath is null ? ""
+        : System.IO.Path.GetFileNameWithoutExtension(FilePath);
+
+    // Durasi video untuk lencana di kartu, contoh "0:04" (kosong kalau belum terbaca)
+    private string _durationText = "";
+    public string DurationText
+    {
+        get => _durationText;
+        set { _durationText = value; Raise(nameof(DurationText)); }
+    }
+
+    // Warna latar kartu (gradasi), dipilih berdasarkan nomor slot.
+    // Nanti diganti thumbnail asli di tahap 3.
+    private static readonly (string A, string B)[] Palette =
+    {
+        ("#F9A03F", "#F7D154"), ("#6C4FE0", "#8E7CF0"), ("#E8575F", "#F07A7F"), ("#F2B44B", "#F7D68A"),
+        ("#3DBFA6", "#7ED9C4"), ("#5B8DEF", "#8FB4F7"), ("#E0709B", "#F2A1BD"), ("#7C8A9E", "#A9B4C4")
+    };
+    private Brush? _accent;
+    public Brush Accent
+    {
+        get
+        {
+            if (_accent != null) return _accent;
+            var (a, b) = Palette[Index % Palette.Length];
+            var brush = new LinearGradientBrush(
+                (Color)ColorConverter.ConvertFromString(a),
+                (Color)ColorConverter.ConvertFromString(b), 45);
+            brush.Freeze();   // "beku" supaya lebih ringan dipakai UI
+            return _accent = brush;
+        }
+    }
+
+    // ===== SUARA =====
+
+    // Volume 0.0 (sunyi) sampai 1.0 (penuh)
     private double _volume = 1.0;
     public double Volume
     {
@@ -44,7 +90,7 @@ public class VideoSlot : INotifyPropertyChanged
         set { _volume = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Mute : true = dibisukan. Cara kerjanya sama seperti volume.
+    // Mute: true = dibisukan
     private bool _muted;
     public bool Muted
     {
@@ -52,205 +98,184 @@ public class VideoSlot : INotifyPropertyChanged
         set { _muted = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Chroma Key = Menghapus background untuk green screen
+    // ===== CHROMA KEY (hapus latar greenscreen) =====
+
     private bool _chromaEnabled;
     public bool ChromaEnabled
     {
         get => _chromaEnabled;
-        set { 
-            _chromaEnabled = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _chromaEnabled = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Select warnanya
+    // Warna yang dibuang, format "#RRGGBB"
     private string _chromaColor = "#00FF00";
     public string ChromaColor
     {
         get => _chromaColor;
         set
         {
-            // Hanya terima format hex "# + 6 karakter"
-            // Kalau belum lengkap, maka dia pake nilai atau warna lama
+            // Hanya terima format yang valid; kalau belum lengkap, nilai lama dipertahankan
             if (!System.Text.RegularExpressions.Regex.IsMatch(value ?? "", "^#[0-9A-Fa-f]{6}$")) return;
-            _chromaColor = value;
+            _chromaColor = value!;
             SettingsChanged?.Invoke(this);
         }
     }
 
-    // Toleransi, makin banyak warna yang mirip hijau yang ikut dibuang
+    // Toleransi: makin besar, makin banyak warna "mirip" yang ikut dibuang
     private double _chromaSimilarity = 0.30;
     public double ChromaSimilarity
     {
         get => _chromaSimilarity;
-        set
-        {
-            _chromaSimilarity = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _chromaSimilarity = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Kehalusan tepi, semakin besar, semakin lembut
+    // Kehalusan tepi: makin besar, makin lembut
     private double _chromaSmoothness = 0.10;
     public double ChromaSmoothness
     {
         get => _chromaSmoothness;
-        set
-        {
-            _chromaSmoothness = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _chromaSmoothness = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Ukuran video
+    // ===== TATA LETAK, LOOP, EKSKLUSIF =====
+
+    // Ukuran dalam persen layar (10 - 100)
     private double _size = 100;
     public double Size
     {
         get => _size;
-        set
-        {
-            _size = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _size = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Posisi Titik Tengah Video Secara Horizontal
+    // Posisi titik TENGAH video, persen layar (0 - 100)
     private double _posX = 50;
     public double PosX
     {
         get => _posX;
-        set
-        {
-            _posX = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _posX = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Posisi Titik Tengah Video Secara Vertical
     private double _posY = 50;
     public double PosY
     {
         get => _posY;
-        set
-        {
-            _posY = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _posY = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Opacity / Tranparansi Video
+    // Transparansi (0 = tak terlihat, 1 = penuh)
     private double _opacity = 1.0;
     public double Opacity
     {
         get => _opacity;
-        set
-        {
-            _opacity = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _opacity = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Looping Video
+    // Loop: video berulang terus sampai di-Stop
     private bool _loop;
     public bool Loop
     {
         get => _loop;
-        set
-        {
-            _loop = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _loop = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Ekslusif : true = saat video ini diputar, semua video lain otomatis disembunyikan
+    // Eksklusif: saat video ini diputar, semua video lain disembunyikan
     private bool _exclusive;
     public bool Exclusive
     {
         get => _exclusive;
-        set
-        {
-            _exclusive = value;
-            SettingsChanged?.Invoke(this);
-        }
+        set { _exclusive = value; SettingsChanged?.Invoke(this); }
     }
 
-    // Daftar Transisi "static" artinya 1 daftar ini dipake bersamaan
+    // ===== TRANSISI =====
+
+    // Daftar efek yang tersedia ("static" = satu daftar dipakai bersama oleh semua slot)
     public static string[] TransitionTypes { get; } =
         { "none", "fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom" };
 
-    // Efek saat video muncul
     private string _inType = "fade";
     public string InType
     {
         get => _inType;
-        set {  
-            _inType = value;
-            Raise(nameof(InType)); // Raise memberi tahu UI + memicu simpan otomatis
-        }
+        set { _inType = value; Raise(nameof(InType)); }
     }
 
-    // Durasi efek masuk dalam milidetik (1000 ms = 1 detik)
     private int _inMs = 300;
     public int InMs
     {
         get => _inMs;
-        set
-        {
-            _inMs = Math.Max(0, value); // Math.Max: cegah angka negatif
-            Raise(nameof(InMs));
-        }
+        set { _inMs = Math.Max(0, value); Raise(nameof(InMs)); }
     }
 
-    // Efek saat video HILANG (kebalikan dari efek masuk)
     private string _outType = "fade";
     public string OutType
     {
         get => _outType;
-        set { 
-            _outType = value;
-            Raise(nameof(OutType));
-        }
+        set { _outType = value; Raise(nameof(OutType)); }
     }
 
-    // Durasi efek keluar dalam milidetik
     private int _outMs = 300;
     public int OutMs
     {
         get => _outMs;
-        set
-        {
-            _outMs = Math.Max(0, value);
-            Raise(nameof(OutMs));
-        }
+        set { _outMs = Math.Max(0, value); Raise(nameof(OutMs)); }
     }
 
-    // Tombol shortcut (misalnya F1 atau D1)
+    // ===== SHORTCUT =====
+
     private Key _key;
-    public Key Key { 
-        get => _key; 
-        set { 
-            _key = value; 
-            Raise(nameof(HotkeyText)); // teks shortcut di UI ikut berubah
-        } 
+    public Key Key
+    {
+        get => _key;
+        set { _key = value; Raise(nameof(HotkeyText)); }
     }
 
-    // Tombol pendamping (Ctrl, Alt, Shift, Win)
     private ModifierKeys _mods;
-    public ModifierKeys Mods {  get => _mods; set { _mods = value; Raise(nameof(HotkeyText));} }
-
-    // Teks shortcut yang tampil di kotak shortcut, contoh: "Ctrl+Alt+D1"
-    public string HotkeyText
+    public ModifierKeys Mods
     {
-        get
-        {
-            if (Key == Key.None) return "(klik, lalu tekan tombol)";
-            var s = "";
-            if (Mods.HasFlag(ModifierKeys.Control)) s += "Ctrl+";
-            if (Mods.HasFlag(ModifierKeys.Alt)) s += "Alt+";
-            if (Mods.HasFlag(ModifierKeys.Shift)) s += "Shift";
-            if (Mods.HasFlag(ModifierKeys.Windows)) s += "Win+";
+        get => _mods;
+        set { _mods = value; Raise(nameof(HotkeyText)); }
+    }
 
-            return s + Key;
-        }
+    // Teks shortcut, contoh "Ctrl+Alt+D1"
+    public string HotkeyText => AppSettings.Describe(Mods, Key);
+
+    // ===== SALIN DATA (dipakai editor di tahap 2) =====
+
+    // Salin semua pengaturan slot ini ke objek SlotData baru (sebagai "draft" yang bisa dibatalkan)
+    public SlotData ToData() => new SlotData
+    {
+        Index = Index,
+        FilePath = FilePath,
+        DisplayName = DisplayName,
+        Volume = Volume,
+        Muted = Muted,
+        Key = Key,
+        Mods = Mods,
+        InType = InType,
+        InMs = InMs,
+        OutType = OutType,
+        OutMs = OutMs,
+        ChromaEnabled = ChromaEnabled,
+        ChromaColor = ChromaColor,
+        ChromaSimilarity = ChromaSimilarity,
+        ChromaSmoothness = ChromaSmoothness,
+        Size = Size,
+        PosX = PosX,
+        PosY = PosY,
+        Opacity = Opacity,
+        Loop = Loop,
+        Exclusive = Exclusive
+    };
+
+    // Kebalikannya: terapkan isi SlotData ke slot ini (dipakai saat memuat file pengaturan dan saat menyimpan editor)
+    public void ApplyFrom(SlotData d)
+    {
+        FilePath = d.FilePath; DisplayName = d.DisplayName;
+        Volume = d.Volume; Muted = d.Muted; Key = d.Key; Mods = d.Mods;
+        InType = d.InType; InMs = d.InMs; OutType = d.OutType; OutMs = d.OutMs;
+        ChromaEnabled = d.ChromaEnabled; ChromaColor = d.ChromaColor;
+        ChromaSimilarity = d.ChromaSimilarity; ChromaSmoothness = d.ChromaSmoothness;
+        Size = d.Size; PosX = d.PosX; PosY = d.PosY; Opacity = d.Opacity;
+        Loop = d.Loop; Exclusive = d.Exclusive;
     }
 }
