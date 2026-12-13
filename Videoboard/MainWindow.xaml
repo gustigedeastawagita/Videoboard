@@ -7,9 +7,8 @@
 
     <Window.Resources>
 
-        <!-- ===== KARTU VIDEO (slot yang sudah berisi video) ===== -->
+        <!-- ===== KARTU VIDEO ===== -->
         <DataTemplate x:Key="VideoCard">
-            <!-- Tambahkan RenderTransformOrigin dan RenderTransform pada Border paling luar -->
             <Border RenderTransformOrigin="0.5,0.5">
                 <Border.RenderTransform>
                     <TranslateTransform Y="0"/>
@@ -18,18 +17,16 @@
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Style.Triggers>
-                            <!-- 1. Trigger saat video diputar (IsPlaying) -->
                             <DataTrigger Binding="{Binding IsPlaying}" Value="True">
                                 <Setter Property="BorderBrush" Value="{StaticResource GreenBrush}"/>
                             </DataTrigger>
 
-                            <!-- 2. Trigger BARU: Efek kartu terangkat saat di-hover -->
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                                     To="-3" Duration="0:0:0.18"> <!-- To="-3" Mengeser sebanyak 6px -->
+                                                             To="-3" Duration="0:0:0.18">
                                                 <DoubleAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
@@ -41,7 +38,7 @@
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                                     To="0" Duration="0:0:0.18">
+                                                             To="0" Duration="0:0:0.18">
                                                 <DoubleAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
@@ -60,25 +57,19 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Area gambar: klik = putar video -->
                     <Button Style="{StaticResource FlatButton}" Click="Play_Click">
                         <Border Background="{Binding Accent}" CornerRadius="14,14,0,0">
                             <Grid>
-                                <!-- segitiga besar samar sebagai pengganti gambar (sementara) -->
                                 <Path Data="M0,0 L0,46 L40,23 Z" Fill="White" Opacity="0.35"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
-                                <!-- Thumbnail asli. Menutupi segitiga di bawahnya kalau berhasil dibuat.
-                                    Memakai ImageBrush supaya sudut atasnya ikut membulat. Kalau Thumbnail kosong, tidak tampak apa-apa. -->
                                 <Border CornerRadius="14,14,0,0" Background="{Binding ThumbBrush}"/>
 
-                                <!-- BARU: lencana "PLAYING" di kiri atas, hanya terlihat saat video sedang diputar -->
                                 <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="10,4"
                                         CornerRadius="9" Background="{StaticResource GreenBrush}"
                                         BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <!-- bawaannya tersembunyi, muncul kalau IsPlaying = True -->
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsPlaying}" Value="True">
@@ -88,7 +79,6 @@
                                         </Style>
                                     </Border.Style>
                                     <StackPanel Orientation="Horizontal">
-                                        <!-- titik putih yang berkedip pelan -->
                                         <Ellipse Width="8" Height="8" Fill="White" VerticalAlignment="Center">
                                             <Ellipse.Triggers>
                                                 <EventTrigger RoutedEvent="FrameworkElement.Loaded">
@@ -106,7 +96,6 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- lencana play kecil di kiri bawah -->
                                 <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12"
                                         Width="38" Height="34" CornerRadius="9"
                                         Background="{StaticResource InkBrush}" BorderBrush="White" BorderThickness="2">
@@ -114,7 +103,6 @@
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
 
-                                <!-- lencana durasi di kanan bawah (disembunyikan kalau durasi belum terbaca) -->
                                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
                                         Padding="8,3" CornerRadius="7" Background="#E61E1B3A">
                                     <Border.Style>
@@ -133,8 +121,6 @@
                         </Border>
                     </Button>
 
-                    <!-- Bagian bawah: judul, nomor slot, menu.
-                         BARU: garis pemisah di atasnya ikut jadi hijau saat video diputar. -->
                     <Border Grid.Row="1" Padding="16,12" BorderThickness="0,2,0,0">
                         <Border.Style>
                             <Style TargetType="Border">
@@ -155,7 +141,6 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <!-- nomor slot -->
                                 <Border Width="28" Height="26" CornerRadius="7" Background="#F3F2F9"
                                         BorderBrush="{StaticResource LineBrush}" BorderThickness="2">
                                     <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold"
@@ -163,7 +148,6 @@
                                                Foreground="{StaticResource MutedBrush}"/>
                                 </Border>
 
-                                <!-- tombol titik tiga -> membuka menu -->
                                 <Button Style="{StaticResource FlatButton}" Margin="8,0,0,0" Padding="6,4"
                                         Click="Menu_Click">
                                     <TextBlock Text="•••" FontSize="14" FontWeight="Bold"
@@ -184,7 +168,7 @@
             </Border>
         </DataTemplate>
 
-        <!-- ===== KARTU KOSONG (garis putus-putus + tombol "Add a video") ===== -->
+        <!-- ===== KARTU KOSONG ===== -->
         <DataTemplate x:Key="EmptyCard">
             <Button Style="{StaticResource FlatButton}" Click="AddCard_Click">
                 <Grid>
@@ -205,178 +189,226 @@
                 </Grid>
             </Button>
         </DataTemplate>
+
     </Window.Resources>
 
+    <!-- ROOT GRID: wadah dua tampilan -->
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="68"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
 
-        <!-- ===== HEADER: logo, tab, status ===== -->
-        <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,2">
-            <Grid Margin="28,0">
-                <!-- logo + nama app -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <Border Width="42" Height="34" CornerRadius="10" Background="{StaticResource PurpleBrush}"
-                            BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
-                        <Path Data="M0,0 L0,12 L10,6 Z" Fill="White"
-                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <TextBlock Text="ClipPop!" FontSize="24" FontWeight="ExtraBold" Margin="12,0,0,0"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
+        <!-- ======================================= -->
+        <!-- UI UTAMA CLIPPOP!                       -->
+        <!-- ======================================= -->
+        <Grid x:Name="MainContent"
+              Opacity="0"
+              IsHitTestVisible="False">
 
-                <!-- tab -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <RadioButton x:Name="TabBoard" Style="{StaticResource NavTab}" Content="Video board"
-                                 IsChecked="True" Checked="Tab_Checked"/>
-                    <RadioButton x:Name="TabObs" Style="{StaticResource NavTab}" Content="OBS settings"
-                                 Checked="Tab_Checked"/>
-                </StackPanel>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="68"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-                <!-- status koneksi overlay (warnanya diatur dari kode) -->
-                <Border x:Name="StatusPill" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Padding="14,7" CornerRadius="12" BorderThickness="1.5"
-                        Background="#FFF4D6" BorderBrush="#F0D58A">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E0A526" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="StatusLabel" Text="Waiting for OBS" FontSize="12" FontWeight="Bold"
-                                   Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <!-- ===== HEADER ===== -->
+            <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,2">
+                <Grid Margin="28,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <Border Width="42" Height="34" CornerRadius="10" Background="{StaticResource PurpleBrush}"
+                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                            <Path Data="M0,0 L0,12 L10,6 Z" Fill="White"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="ClipPop!" FontSize="24" FontWeight="ExtraBold" Margin="12,0,0,0"
+                                   VerticalAlignment="Center"/>
                     </StackPanel>
-                </Border>
-            </Grid>
-        </Border>
 
-        <!-- ===== HALAMAN 1: VIDEO BOARD ===== -->
-        <Grid x:Name="BoardView" Grid.Row="1">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl x:Name="SlotList" MaxWidth="1240" Margin="0,28,0,28" HorizontalAlignment="Center">
-                    <!-- 4 kolom, tiap slot sama lebar -->
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="4"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <!-- Pilih tampilan kartu: kosong atau berisi video -->
-                            <ContentControl Content="{Binding}" Margin="10" Height="264">
-                                <ContentControl.Style>
-                                    <Style TargetType="ContentControl">
-                                        <Setter Property="ContentTemplate" Value="{StaticResource EmptyCard}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasVideo}" Value="True">
-                                                <Setter Property="ContentTemplate" Value="{StaticResource VideoCard}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ContentControl.Style>
-                            </ContentControl>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <RadioButton x:Name="TabBoard" Style="{StaticResource NavTab}" Content="Video board"
+                                     IsChecked="True" Checked="Tab_Checked"/>
+                        <RadioButton x:Name="TabObs" Style="{StaticResource NavTab}" Content="OBS settings"
+                                     Checked="Tab_Checked"/>
+                    </StackPanel>
 
-        <!-- ===== HALAMAN 2: OBS SETTINGS ===== -->
-        <ScrollViewer x:Name="ObsView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-            <StackPanel Width="1020" Margin="0,40,0,40" HorizontalAlignment="Center">
-                <TextBlock Text="STREAM SETUP" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"/>
-                <TextBlock Text="OBS settings" FontSize="38" FontWeight="ExtraBold" Margin="0,2,0,0"/>
-                <TextBlock Text="Connect ClipPop to your stream and tune your overlay output."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,4,0,24"/>
-
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="24"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Kartu: Browser source -->
-                    <Border Grid.Column="0" Style="{StaticResource Card}" CornerRadius="20" Padding="24" MinHeight="250">
-                        <StackPanel>
-                            <Grid>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border Width="46" Height="46" CornerRadius="12" Background="{StaticResource PurpleSoftBrush}"
-                                            BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
-                                        <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="20"
-                                                   Foreground="{StaticResource PurpleBrush}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="Browser source" FontSize="18" FontWeight="Bold"/>
-                                        <TextBlock Text="Add this page to OBS" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <!-- penanda status (warnanya diatur dari kode) -->
-                                <Border x:Name="ObsChip" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                        Padding="10,4" CornerRadius="8" Background="#FFF4D6">
-                                    <TextBlock x:Name="ObsChipText" Text="WAITING" FontSize="10" FontWeight="Bold"/>
-                                </Border>
-                            </Grid>
-
-                            <TextBlock Text="Overlay URL" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="OverlayUrlBox" Style="{StaticResource Input}" IsReadOnly="True"/>
-                                <Button x:Name="CopyBtn" Grid.Column="1" Content="Copy" Margin="10,0,0,0"
-                                        Style="{StaticResource OutlineButton}" Click="Copy_Click"/>
-                            </Grid>
-                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"
-                                       Text="In OBS: Sources, +, Browser. Paste the URL, set size 1920 x 1080 and tick 'Control audio via OBS'."/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Kartu: Shortcuts -->
-                    <Border Grid.Column="2" Style="{StaticResource Card}" CornerRadius="20" Padding="24" MinHeight="250">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Width="46" Height="46" CornerRadius="12" Background="#FFF1BD"
-                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
-                                    <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="20"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="Shortcuts" FontSize="18" FontWeight="Bold"/>
-                                    <TextBlock Text="Global hotkeys" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <TextBlock Text="Stop all videos" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
-                            <!-- Klik kotak ini, lalu tekan kombinasi tombol. Esc/Delete untuk menghapus -->
-                            <TextBox x:Name="StopAllHotkeyBox" Style="{StaticResource Input}" IsReadOnly="True"
-                                     PreviewKeyDown="StopAllHotkey_PreviewKeyDown"/>
-                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"
-                                       Text="Click the box, then press a key combination. Press Esc to clear it. Shortcuts for each video are set when you edit it."/>
+                    <Border x:Name="StatusPill" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Padding="14,7" CornerRadius="12" BorderThickness="1.5"
+                            Background="#FFF4D6" BorderBrush="#F0D58A">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E0A526" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusLabel" Text="Waiting for OBS" FontSize="12" FontWeight="Bold"
+                                       Margin="8,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </Grid>
+            </Border>
 
-                <!-- Tip kuning -->
-                <Border Margin="0,24,0,0" Padding="20,16" CornerRadius="16" Background="#FFF1BD"
-                        BorderBrush="#E4B93E" BorderThickness="2">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Width="44" Height="44" CornerRadius="12" Background="#FFE27A"
-                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
-                            <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="18"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <!-- ===== VIDEO BOARD ===== -->
+            <Grid x:Name="BoardView" Grid.Row="1">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="SlotList" MaxWidth="1240" Margin="0,28,0,28" HorizontalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="4"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ContentControl Content="{Binding}" Margin="10" Height="264">
+                                    <ContentControl.Style>
+                                        <Style TargetType="ContentControl">
+                                            <Setter Property="ContentTemplate" Value="{StaticResource EmptyCard}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasVideo}" Value="True">
+                                                    <Setter Property="ContentTemplate" Value="{StaticResource VideoCard}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ContentControl.Style>
+                                </ContentControl>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- ===== OBS SETTINGS ===== -->
+            <ScrollViewer x:Name="ObsView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Width="1020" Margin="0,40,0,40" HorizontalAlignment="Center">
+                    <TextBlock Text="STREAM SETUP" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"/>
+                    <TextBlock Text="OBS settings" FontSize="38" FontWeight="ExtraBold" Margin="0,2,0,0"/>
+                    <TextBlock Text="Connect ClipPop to your stream and tune your overlay output."
+                               Foreground="{StaticResource MutedBrush}" Margin="0,4,0,24"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="24"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource Card}" CornerRadius="20" Padding="24" MinHeight="250">
+                            <StackPanel>
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="46" Height="46" CornerRadius="12" Background="{StaticResource PurpleSoftBrush}"
+                                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                            <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                                       Foreground="{StaticResource PurpleBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Browser source" FontSize="18" FontWeight="Bold"/>
+                                            <TextBlock Text="Add this page to OBS" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Border x:Name="ObsChip" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            Padding="10,4" CornerRadius="8" Background="#FFF4D6">
+                                        <TextBlock x:Name="ObsChipText" Text="WAITING" FontSize="10" FontWeight="Bold"/>
+                                    </Border>
+                                </Grid>
+
+                                <TextBlock Text="Overlay URL" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="OverlayUrlBox" Style="{StaticResource Input}" IsReadOnly="True"/>
+                                    <Button x:Name="CopyBtn" Grid.Column="1" Content="Copy" Margin="10,0,0,0"
+                                            Style="{StaticResource OutlineButton}" Click="Copy_Click"/>
+                                </Grid>
+                                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"
+                                           Text="In OBS: Sources, +, Browser. Paste the URL, set size 1920 x 1080 and tick 'Control audio via OBS'."/>
+                            </StackPanel>
                         </Border>
-                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Quick setup tip" FontWeight="Bold"/>
-                            <TextBlock FontSize="12" Margin="0,2,0,0"
-                                       Text="Keep the browser source at the top of your scene. The status in the header turns green once OBS loads the overlay."/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
 
-        <!-- Lapisan gelap untuk di belakang modal editor (dipakai di tahap 2) -->
-        <Grid x:Name="DimLayer" Grid.RowSpan="2" Background="#991E1B3A" Visibility="Collapsed"/>
+                        <Border Grid.Column="2" Style="{StaticResource Card}" CornerRadius="20" Padding="24" MinHeight="250">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="46" Height="46" CornerRadius="12" Background="#FFF1BD"
+                                            BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                        <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Shortcuts" FontSize="18" FontWeight="Bold"/>
+                                        <TextBlock Text="Global hotkeys" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <TextBlock Text="Stop all videos" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
+                                <TextBox x:Name="StopAllHotkeyBox" Style="{StaticResource Input}" IsReadOnly="True"
+                                         PreviewKeyDown="StopAllHotkey_PreviewKeyDown"/>
+                                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"
+                                           Text="Click the box, then press a key combination. Press Esc to clear it. Shortcuts for each video are set when you edit it."/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Margin="0,24,0,0" Padding="20,16" CornerRadius="16" Background="#FFF1BD"
+                            BorderBrush="#E4B93E" BorderThickness="2">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="44" Height="44" CornerRadius="12" Background="#FFE27A"
+                                    BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Quick setup tip" FontWeight="Bold"/>
+                                <TextBlock FontSize="12" Margin="0,2,0,0"
+                                           Text="Keep the browser source at the top of your scene. The status in the header turns green once OBS loads the overlay."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== DIM LAYER ===== -->
+            <Grid x:Name="DimLayer" Grid.RowSpan="2"
+                  Background="#991E1B3A"
+                  Visibility="Collapsed"/>
+
+        </Grid>
+
+        <!-- ======================================= -->
+        <!-- SPLASH SCREEN                           -->
+        <!-- ======================================= -->
+        <Grid x:Name="SplashContent"
+              Panel.ZIndex="100"
+              Background="#7251E8">
+
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+
+                <Border Width="100" Height="100"
+                        CornerRadius="26"
+                        Background="White"
+                        HorizontalAlignment="Center">
+                    <Path Data="M0,0 L0,40 L34,20 Z"
+                          Fill="#7251E8"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
+                </Border>
+
+                <TextBlock Text="ClipPop!"
+                           FontSize="52"
+                           FontWeight="ExtraBold"
+                           Foreground="White"
+                           HorizontalAlignment="Center"
+                           Margin="0,24,0,0"/>
+
+                <TextBlock Text="Your stream. Your moment."
+                           FontSize="15"
+                           Foreground="#E8E0FF"
+                           HorizontalAlignment="Center"
+                           Margin="0,8,0,0"/>
+
+                <TextBlock Text="LOADING..."
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Foreground="White"
+                           HorizontalAlignment="Center"
+                           Margin="0,40,0,0"/>
+            </StackPanel>
+
+        </Grid>
+
     </Grid>
 </Window>

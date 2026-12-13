@@ -9,6 +9,8 @@ using System.Windows.Input;
 using System.Windows.Media;            // Brush
 using System.Windows.Threading;        // DispatcherTimer
 using static Videoboard.SlotData;      // supaya SettingsStore bisa dipanggil langsung
+using System.Threading.Tasks;
+using System.Windows.Media.Animation;
 
 namespace Videoboard;
 
@@ -97,11 +99,15 @@ public partial class MainWindow : Window
         // 9. Setelah jendela tampil, jalankan server
         Loaded += async (_, _) =>
         {
-            try { await _server.StartAsync(); }
+            try {
+                await _server.StartAsync();
+            }
             catch (Exception ex)
             {
                 MessageBox.Show($"Could not start the overlay server. Is port {OverlayServer.Port} already in use?\n\n{ex.Message}");
             }
+
+            await ShowMainContentAsync();
         };
     }
 
@@ -416,5 +422,36 @@ public partial class MainWindow : Window
         SettingsStore.Save(_slots);   // simpan terakhir kali, supaya perubahan terakhir tidak hilang
         _hotkeys?.Dispose();          // lepas semua shortcut dari Windows
         _server.StopAsync().GetAwaiter().GetResult();
+    }
+
+    private async Task ShowMainContentAsync()
+    {
+        // Biarkan splash tampil sebentar
+        await Task.Delay(1200);
+
+        var duration = TimeSpan.FromMilliseconds(600);
+
+        // UI utama muncul dari transparan menjadi terlihat
+        MainContent.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, duration));
+
+        // Splash menghilang
+        SplashContent.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation(1, 0, duration));
+
+        // Tunggu animasi selesai
+        await Task.Delay(duration);
+
+        // Pastikan UI utama benar-benar terlihat
+        MainContent.BeginAnimation(UIElement.OpacityProperty, null);
+        MainContent.Opacity = 1;
+
+        // Hilangkan splash sepenuhnya
+        SplashContent.Visibility = Visibility.Collapsed;
+
+        // Aktifkan interaksi UI utama
+        MainContent.IsHitTestVisible = true;
     }
 }
