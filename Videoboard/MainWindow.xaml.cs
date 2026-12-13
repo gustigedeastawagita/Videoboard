@@ -1,16 +1,17 @@
-﻿using Microsoft.Win32;                 // OpenFileDialog
-using System.Collections.ObjectModel;  // ObservableCollection
-using System.ComponentModel;           // CancelEventArgs
+﻿using System.Collections.ObjectModel;   // ObservableCollection
+using System.ComponentModel;            // CancelEventArgs
 using System.IO;
+using System.Media;
+using System.Runtime.InteropServices;   // DllImport, Marshal (untuk kunci proporsi jendela)
+using System.Text.Json;                 // JsonDocument: membaca pesan JSON dari overlay
 using System.Windows;
-using System.Text.Json;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;            // Brush
-using System.Windows.Threading;        // DispatcherTimer
-using static Videoboard.SlotData;      // supaya SettingsStore bisa dipanggil langsung
-using System.Threading.Tasks;
-using System.Windows.Media.Animation;
+using System.Windows.Interop;           // HwndSource, WindowInteropHelper
+using System.Windows.Media;             // Brush
+using System.Windows.Media.Animation;   // DoubleAnimation (animasi splash)
+using System.Windows.Threading;         // DispatcherTimer
+using static Videoboard.SlotData;       // supaya SettingsStore bisa dipanggil langsung
 
 namespace Videoboard;
 
@@ -20,12 +21,14 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<VideoSlot> _slots = new();      // daftar 8 slot
     private readonly AppSettings _app = AppSettings.Load();               // pengaturan global (shortcut Stop semua)
     private const int StopAllHotkeyId = 100;                              // nomor shortcut Stop semua (slot memakai 1-8)
+    //private const int ToggleHotkeyId = 101;   // nomor shortcut "Toggle shortcuts"
     private HotkeyManager? _hotkeys;                                      // pengelola shortcut global
 
     // Timer penunda simpan: simpan baru jalan kalau 0,5 detik tidak ada perubahan lagi
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+
     private bool _hasSavedSettings;   // true kalau ada file pengaturan dari sesi sebelumnya
-    private bool _applying;   // true saat menerapkan hasil editor, supaya tidak mengirim banyak pesan sekaligus
+    private bool _applying;           // true saat menerapkan hasil editor, supaya tidak mengirim banyak pesan sekaligus
 
     public MainWindow()
     {
@@ -51,12 +54,14 @@ public partial class MainWindow : Window
         // 3. Pasang "pendengar" perubahan SETELAH memuat, supaya proses memuat tidak memicu simpan
         foreach (var slot in _slots)
         {
-            slot.SettingsChanged += OnSlotSettingsChanged;    // volume/mute/chroma/dll berubah -> kirim ke overlay
-            // Perubahan data -> simpan. Status "sedang diputar" dan durasi dikecualikan karena tidak perlu disimpan.
+            slot.SettingsChanged += OnSlotSettingsChanged;   // volume/chroma/filter/dll berubah -> kirim ke overlay
+
+            // Perubahan data -> simpan. Status "sedang diputar", durasi, dan thumbnail
+            // dikecualikan karena sifatnya sementara dan tidak perlu disimpan.
             slot.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(VideoSlot.IsPlaying) or nameof(VideoSlot.DurationText)
-                   or nameof(VideoSlot.Thumbnail) or nameof(VideoSlot.ThumbBrush)) return;
+                                   or nameof(VideoSlot.Thumbnail) or nameof(VideoSlot.ThumbBrush)) return;
                 ScheduleSave();
             };
         }
@@ -74,7 +79,7 @@ public partial class MainWindow : Window
         // 6. Beri tahu server cara mencari file video dari nomor slot
         _server.ResolvePath = id => id >= 0 && id < _slots.Count ? _slots[id].FilePath : null;
 
-        // 7. Tampilkan URL overlay dan status awal; perbarui status saat overlay tersambung/terputus
+        // 7. Tampilkan URL overlay dan status awal
         OverlayUrlBox.Text = $"http://localhost:{OverlayServer.Port}/overlay.html";
         UpdateStatus(0);
 
@@ -89,26 +94,46 @@ public partial class MainWindow : Window
         // Terima laporan dari overlay ("slot X mulai diputar / berhenti")
         _server.MessageReceived += OnOverlayMessage;
 
-        // 8. Baca durasi video yang sudah tersimpan (untuk lencana di kartu)
+        // 8. Baca durasi dan buat thumbnail untuk video yang sudah tersimpan
         foreach (var slot in _slots)
         {
-            ProbeDuration(slot);     // baca durasi
-            LoadThumbnail(slot);     // buat thumbnail
+            ProbeDuration(slot);
+            LoadThumbnail(slot);
         }
 
-        // 9. Setelah jendela tampil, jalankan server
+        // 9. Setelah jendela tampil: rapikan proporsi, jalankan splash, dan nyalakan server
         Loaded += async (_, _) =>
         {
-            try {
-                await _server.StartAsync();
-            }
+            FitToAspect();             // sesuaikan tinggi jendela dengan proporsi 16:9
+            _ = RunSplashAsync();      // splash berjalan sambil server dinyalakan
+
+            try { await _server.StartAsync(); }
             catch (Exception ex)
             {
                 MessageBox.Show($"Could not start the overlay server. Is port {OverlayServer.Port} already in use?\n\n{ex.Message}");
             }
-
-            await ShowMainContentAsync();
         };
+    }
+
+    // ===== SPLASH SCREEN =====
+
+    // Tampilkan splash sebentar, lalu pudar dan munculkan tampilan utama.
+    // (Kalau kamu punya kode splash sendiri, hapus method ini dan baris "_ = RunSplashAsync();" di atas.)
+    private async Task RunSplashAsync()
+    {
+        await Task.Delay(1600);   // splash tampil minimal 1,6 detik
+
+        // Splash memudar, lalu disembunyikan total supaya tidak menghalangi klik
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(450))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeOut.Completed += (_, _) => SplashContent.Visibility = Visibility.Collapsed;
+        SplashContent.BeginAnimation(OpacityProperty, fadeOut);
+
+        // Tampilan utama muncul pelan-pelan dan baru bisa diklik
+        MainContent.IsHitTestVisible = true;
+        MainContent.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(450)));
     }
 
     // ===== STATUS KONEKSI =====
@@ -118,19 +143,19 @@ public partial class MainWindow : Window
     {
         bool ok = clients > 0;
 
-        StatusPill.Background = Brush(ok ? "#E8F7EE" : "#FFF4D6");
-        StatusPill.BorderBrush = Brush(ok ? "#BFE5CC" : "#F0D58A");
-        StatusDot.Fill = Brush(ok ? "#37B678" : "#E0A526");
+        StatusPill.Background = Hex(ok ? "#E8F7EE" : "#FFF4D6");
+        StatusPill.BorderBrush = Hex(ok ? "#BFE5CC" : "#F0D58A");
+        StatusDot.Fill = Hex(ok ? "#37B678" : "#E0A526");
         StatusLabel.Text = ok ? "OBS connected" : "Waiting for OBS";
 
-        ObsChip.Background = Brush(ok ? "#E8F7EE" : "#FFF4D6");
+        ObsChip.Background = Hex(ok ? "#E8F7EE" : "#FFF4D6");
         ObsChipText.Text = ok ? "CONNECTED" : "WAITING";
     }
 
     // Jalan pintas: ubah teks "#RRGGBB" jadi Brush
-    private static Brush Brush(string hex) => (Brush)new BrushConverter().ConvertFrom(hex)!;
+    private static Brush Hex(string hex) => (Brush)new BrushConverter().ConvertFrom(hex)!;
 
-    // ===== PENYIMPANAN =====
+    // ===== PENYIMPANAN, DURASI, THUMBNAIL =====
 
     // Dipanggil saat pengaturan slot berubah: kirim ke overlay supaya video yang sedang jalan ikut berubah
     private void OnSlotSettingsChanged(VideoSlot s)
@@ -183,6 +208,8 @@ public partial class MainWindow : Window
         if (slot.FilePath == path) slot.Thumbnail = image;
     }
 
+    // ===== LAPORAN DARI OVERLAY =====
+
     // Membaca laporan dari overlay, bentuknya: {"type":"state","slot":2,"state":"playing"}
     private void OnOverlayMessage(string json)
     {
@@ -190,12 +217,12 @@ public partial class MainWindow : Window
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            if (root.GetProperty("type").GetString() != "state") return; // abaikan jenis pesan lain
+            if (root.GetProperty("type").GetString() != "state") return;   // abaikan jenis pesan lain
 
             int slot = root.GetProperty("slot").GetInt32();
             bool playing = root.GetProperty("state").GetString() == "playing";
 
-            // Pesan datang dari thread lain, jadi ubah ui lewat dispatcher
+            // Pesan datang dari thread lain, jadi ubah UI lewat Dispatcher
             Dispatcher.InvokeAsync(() =>
             {
                 if (slot >= 0 && slot < _slots.Count) _slots[slot].IsPlaying = playing;
@@ -203,7 +230,7 @@ public partial class MainWindow : Window
         }
         catch
         {
-            // Pesan rusak, abaikan saja
+            // Pesan rusak: abaikan saja
         }
     }
 
@@ -214,6 +241,9 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         _hotkeys = new HotkeyManager(this);
+
+        // Pasang "penjaga" proporsi jendela
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(AspectHook);
 
         foreach (var slot in _slots)
         {
@@ -227,11 +257,19 @@ public partial class MainWindow : Window
         }
 
         ApplyStopAllHotkey();   // daftarkan shortcut "Stop semua"
+
+        // Daftarkan shortcut "Toggle shortcuts" (selalu aktif), dan sesuaikan tampilan dengan pengaturan tersimpan
+        //ApplyToggleHotkey();
+        ShortcutsSwitch.IsChecked = _app.ShortcutsEnabled;
+        Title = _app.ShortcutsEnabled ? "Videoboard!" : "Videoboard! (shortcuts off)";
     }
 
     // Daftarkan shortcut sebuah slot ke Windows
     private void ApplyHotkey(VideoSlot slot)
     {
+        // Saklar utama mati: lepas shortcut slot ini supaya tombolnya bebas dipakai mengetik
+        if (!_app.ShortcutsEnabled) { _hotkeys!.Unregister(slot.Index + 1); return; }
+
         bool ok = _hotkeys!.Register(slot.Index + 1, slot.Mods, slot.Key, () => _ = PlaySlot(slot));
         if (!ok)
         {
@@ -244,12 +282,19 @@ public partial class MainWindow : Window
     // Daftarkan shortcut "Stop semua" lalu perbarui teks di kotaknya
     private void ApplyStopAllHotkey()
     {
-        bool ok = _hotkeys!.Register(StopAllHotkeyId, _app.StopAllMods, _app.StopAllKey, () => _ = StopAllAsync());
-        if (!ok)
+        if (!_app.ShortcutsEnabled)
         {
-            MessageBox.Show($"The shortcut {AppSettings.Describe(_app.StopAllMods, _app.StopAllKey)} is already in use. Try a different combination.");
-            _app.StopAllKey = Key.None;
-            _app.StopAllMods = ModifierKeys.None;
+            _hotkeys!.Unregister(StopAllHotkeyId);   // saklar mati: lepas dari Windows
+        }
+        else
+        {
+            bool ok = _hotkeys!.Register(StopAllHotkeyId, _app.StopAllMods, _app.StopAllKey, () => _ = StopAllAsync());
+            if (!ok)
+            {
+                MessageBox.Show($"The shortcut {AppSettings.Describe(_app.StopAllMods, _app.StopAllKey)} is already in use. Try a different combination.");
+                _app.StopAllKey = Key.None;
+                _app.StopAllMods = ModifierKeys.None;
+            }
         }
         StopAllHotkeyBox.Text = AppSettings.Describe(_app.StopAllMods, _app.StopAllKey);
     }
@@ -280,6 +325,26 @@ public partial class MainWindow : Window
         ApplyStopAllHotkey();
         _app.Save();
     }
+
+    // Nyalakan atau matikan SEMUA shortcut
+    private void SetShortcutsEnabled(bool on)
+    {
+        _app.ShortcutsEnabled = on;
+        _app.Save();
+
+        // Daftarkan ulang (kalau nyala) atau lepas (kalau mati) semua shortcut
+        foreach (var slot in _slots) ApplyHotkey(slot);
+        ApplyStopAllHotkey();
+
+        // Sound efek sebagai indikasi on/off status shortcut
+        ShortcutsSwitch.IsChecked = on;
+        Title = on ? "Videoboard!" : "Videoboard! (shortcuts off)";
+        (on ? SystemSounds.Asterisk : SystemSounds.Hand).Play();
+    }
+
+    // Saklar "Enable shortcuts" diklik
+    private void ShortcutsSwitch_Click(object sender, RoutedEventArgs e)
+        => SetShortcutsEnabled(ShortcutsSwitch.IsChecked == true);
 
     // ===== PERINTAH KE OVERLAY =====
 
@@ -373,6 +438,8 @@ public partial class MainWindow : Window
         slot.Thumbnail = null;
     }
 
+    // ===== EDITOR MODAL =====
+
     // Buka editor modal untuk menambah/mengedit video di sebuah slot
     private void OpenEditor(VideoSlot slot)
     {
@@ -395,7 +462,7 @@ public partial class MainWindow : Window
         LoadThumbnail(slot);           // perbarui thumbnail di kartu
     }
 
-    // ===== TAB, TOMBOL LAIN =====
+    // ===== TAB DAN TOMBOL LAIN =====
 
     // Ganti halaman saat tab diklik
     private void Tab_Checked(object sender, RoutedEventArgs e)
@@ -409,11 +476,80 @@ public partial class MainWindow : Window
     // Tombol Copy: salin URL overlay ke clipboard
     private async void Copy_Click(object sender, RoutedEventArgs e)
     {
-        Clipboard.SetText(OverlayUrlBox.Text);
+        try { Clipboard.SetText(OverlayUrlBox.Text); }
+        catch { return; }   // clipboard kadang sedang dipakai program lain; abaikan saja
+
         CopyBtn.Content = "Copied!";
         await Task.Delay(1500);
         CopyBtn.Content = "Copy";
     }
+
+    // ===== KUNCI PROPORSI JENDELA =====
+
+    // Ukuran "desain" area isi. Rasio inilah (16:9) yang dikunci saat jendela ditarik.
+    private const double DesignW = 1280, DesignH = 720;
+
+    // Pesan Windows yang dikirim terus-menerus selama jendela sedang ditarik ukurannya
+    private const int WM_SIZING = 0x0214;
+
+    // Kode sisi/sudut mana yang sedang ditarik (dikirim bersama pesan WM_SIZING)
+    private const int WMSZ_TOP = 3, WMSZ_TOPLEFT = 4, WMSZ_TOPRIGHT = 5, WMSZ_BOTTOM = 6;
+
+    // Persegi panjang (kiri, atas, kanan, bawah) dalam piksel, format bawaan Windows
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+
+    // Dipanggil Windows setiap kali jendela sedang ditarik. Kita koreksi ukurannya
+    // supaya lebar dan tinggi area isi selalu mengikuti rasio 16:9.
+    private IntPtr AspectHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WM_SIZING) return IntPtr.Zero;   // abaikan pesan lain
+
+        var rect = Marshal.PtrToStructure<RECT>(lParam);   // ukuran yang "diminta" pengguna saat ini
+        int edge = wParam.ToInt32();                       // sisi atau sudut yang sedang ditarik
+
+        // Hitung tebal judul + bingkai jendela (selisih ukuran luar dengan area isi),
+        // karena rasio hanya berlaku untuk area isi.
+        GetWindowRect(hwnd, out var win);
+        GetClientRect(hwnd, out var client);
+        int extraW = (win.Right - win.Left) - (client.Right - client.Left);
+        int extraH = (win.Bottom - win.Top) - (client.Bottom - client.Top);
+
+        double ratio = DesignW / DesignH;
+        int clientW = (rect.Right - rect.Left) - extraW;
+        int clientH = (rect.Bottom - rect.Top) - extraH;
+
+        if (edge is WMSZ_TOP or WMSZ_BOTTOM)
+        {
+            // Pengguna menarik sisi atas/bawah: lebar menyesuaikan tinggi
+            rect.Right = rect.Left + (int)Math.Round(clientH * ratio) + extraW;
+        }
+        else
+        {
+            // Pengguna menarik sisi kiri/kanan atau sudut: tinggi menyesuaikan lebar
+            int newH = (int)Math.Round(clientW / ratio) + extraH;
+            if (edge is WMSZ_TOPLEFT or WMSZ_TOPRIGHT) rect.Top = rect.Bottom - newH;   // sudut atas: geser sisi atas
+            else rect.Bottom = rect.Top + newH;                                         // lainnya: geser sisi bawah
+        }
+
+        Marshal.StructureToPtr(rect, lParam, false);   // tulis ukuran yang sudah dikoreksi
+        handled = true;
+        return new IntPtr(1);                          // 1 = "pesan sudah saya tangani"
+    }
+
+    // Saat pertama dibuka, sesuaikan tinggi jendela supaya area isinya persis berproporsi 16:9
+    private void FitToAspect()
+    {
+        if (Content is not FrameworkElement root) return;
+        double extraW = ActualWidth - root.ActualWidth;    // tebal bingkai kiri-kanan
+        double extraH = ActualHeight - root.ActualHeight;  // tebal judul + bingkai atas-bawah
+        Height = (ActualWidth - extraW) * DesignH / DesignW + extraH;
+    }
+
+    // ===== PENUTUPAN =====
 
     // Dipanggil saat jendela ditutup
     private void Window_Closing(object? sender, CancelEventArgs e)
@@ -422,36 +558,5 @@ public partial class MainWindow : Window
         SettingsStore.Save(_slots);   // simpan terakhir kali, supaya perubahan terakhir tidak hilang
         _hotkeys?.Dispose();          // lepas semua shortcut dari Windows
         _server.StopAsync().GetAwaiter().GetResult();
-    }
-
-    private async Task ShowMainContentAsync()
-    {
-        // Biarkan splash tampil sebentar
-        await Task.Delay(1200);
-
-        var duration = TimeSpan.FromMilliseconds(600);
-
-        // UI utama muncul dari transparan menjadi terlihat
-        MainContent.BeginAnimation(
-            UIElement.OpacityProperty,
-            new DoubleAnimation(0, 1, duration));
-
-        // Splash menghilang
-        SplashContent.BeginAnimation(
-            UIElement.OpacityProperty,
-            new DoubleAnimation(1, 0, duration));
-
-        // Tunggu animasi selesai
-        await Task.Delay(duration);
-
-        // Pastikan UI utama benar-benar terlihat
-        MainContent.BeginAnimation(UIElement.OpacityProperty, null);
-        MainContent.Opacity = 1;
-
-        // Hilangkan splash sepenuhnya
-        SplashContent.Visibility = Visibility.Collapsed;
-
-        // Aktifkan interaksi UI utama
-        MainContent.IsHitTestVisible = true;
     }
 }

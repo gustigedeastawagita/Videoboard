@@ -71,7 +71,6 @@ public class VideoSlot : INotifyPropertyChanged
     }
 
     // Warna latar kartu (gradasi), dipilih berdasarkan nomor slot.
-    // Nanti diganti thumbnail asli di tahap 3.
     private static readonly (string A, string B)[] Palette =
     {
         ("#F9A03F", "#F7D154"), ("#6C4FE0", "#8E7CF0"), ("#E8575F", "#F07A7F"), ("#F2B44B", "#F7D68A"),

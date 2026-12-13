@@ -213,8 +213,8 @@
                                        Foreground="{StaticResource PurpleBrush}" Margin="0,20,0,6"/>
                             <TextBox x:Name="HotkeyBox" Style="{StaticResource Input}" IsReadOnly="True"
                                      PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
-                            <TextBlock Text="Click the box, then press a key combination. Esc clears it."
-                                       FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"
+                                Text="Click the box, then press a key combination. Esc clears it. Tip: a single key (like C) is blocked everywhere in Windows while shortcuts are on. Prefer Ctrl or Alt combinations, or turn shortcuts off in OBS settings when you need to type."/>
 
                             <!-- Transisi -->
                             <TextBlock Text="TRANSITIONS" FontSize="10" FontWeight="Bold"

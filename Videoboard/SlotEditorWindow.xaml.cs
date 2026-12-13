@@ -7,11 +7,9 @@ using System.Windows.Media;      // ImageBrush, Stretch
 
 namespace Videoboard;
 
-// SlotEditorWindow = jendela modal untuk menambah/mengedit satu video.
-// Jendela ini bekerja pada "draft" (salinan data), sehingga tombol Cancel benar-benar membatalkan.
+// SlotEditorWindow = modal untuk menambah/mengedit masing masing video (slot).
 public partial class SlotEditorWindow : Window
 {
-    // Hasil edit. Dibaca oleh MainWindow setelah pengguna menekan Save.
     public SlotData Draft { get; }
 
     public SlotEditorWindow(SlotData draft, bool isNew)
@@ -43,7 +41,6 @@ public partial class SlotEditorWindow : Window
         Draft.FilePath = dlg.FileName;
 
         // Kalau nama tampilan masih kosong, isi otomatis dengan nama file (tanpa ekstensi).
-        // Diisi lewat kotaknya, supaya tampilan dan data draft sama-sama ikut berubah.
         if (string.IsNullOrWhiteSpace(NameBox.Text))
             NameBox.Text = Path.GetFileNameWithoutExtension(dlg.FileName);
 

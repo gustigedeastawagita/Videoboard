@@ -1,29 +1,33 @@
-﻿using System.IO;        // Untuk File Dan Path
-using System.Text.Json; // Untuk mengubah data jadi Json
-using System.Text.Json.Serialization;   // Untuk Simpan Key
-using System.Windows.Input; // Untuk tipe Key dan ModifiersKey
+﻿using System.IO;                       // File dan Path
+using System.Text.Json;                // mengubah data jadi teks JSON dan sebaliknya
+using System.Text.Json.Serialization;  // JsonStringEnumConverter (simpan Key sebagai nama)
+using System.Windows.Input;            // tipe Key dan ModifierKeys
 
 namespace Videoboard;
 
+// AppSettings = pengaturan yang berlaku untuk seluruh app (bukan per slot)
 public class AppSettings
 {
-    // Shortcut untuk "Stop Semua"
+    // Shortcut untuk "Stop semua". Bawaan: Ctrl+Alt+0
     public Key StopAllKey { get; set; } = Key.D0;
     public ModifierKeys StopAllMods { get; set; } = ModifierKeys.Control | ModifierKeys.Alt;
 
-    // Lokasi file tempat simpen settings / JSON
+    // Saklar : untuk toggle fitur shortcut
+    public bool ShortcutsEnabled { get; set; } = true;
+
+    // Lokasi file: C:\Users\NamaKamu\AppData\Roaming\Videoboard\app.json
     private static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Videoboard");
     private static readonly string SettingsFile = Path.Combine(Folder, "app.json");
 
-    // Opsi JSON : Enak dibaca manusia
+    // Opsi JSON: rapi dibaca manusia, dan enum ditulis sebagai nama (bukan angka)
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() }
     };
 
-    // Muat dari file. Kalau belum ada atau rusak, pakai ini
+    // Muat dari file. Kalau belum ada atau rusak, pakai nilai bawaan.
     public static AppSettings Load()
     {
         try
@@ -33,11 +37,11 @@ public class AppSettings
         }
         catch
         {
-            return new(); // File rusak : mulai dari bawaan daripada crash
+            return new();   // file rusak: mulai dari bawaan daripada crash
         }
     }
 
-    // Simpan ke file
+    // Simpan ke file. Kalau gagal, app tidak boleh crash.
     public void Save()
     {
         try
@@ -48,7 +52,7 @@ public class AppSettings
         catch { }
     }
 
-    // Ubah kombinasi tombol jadi teks yang enak dibaca
+    // Ubah kombinasi tombol jadi teks yang enak dibaca, contoh: "Ctrl+Alt+D0"
     public static string Describe(ModifierKeys mods, Key key)
     {
         if (key == Key.None) return "(klik, lalu tekan tombol)";
