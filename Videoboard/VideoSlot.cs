@@ -19,6 +19,18 @@ public class VideoSlot : INotifyPropertyChanged
 
     // ===== FILE VIDEO & TAMPILAN KARTU =====
 
+    // Menampilkan Status Playing
+    private bool _isPlaying;
+    public bool IsPlaying
+    {
+        get => _isPlaying;
+        set
+        {
+            _isPlaying = value;
+            Raise(nameof(IsPlaying));
+        }
+    }
+
     // Lokasi file video di komputer. Null = slot kosong.
     private string? _filePath;
     public string? FilePath
@@ -186,6 +198,47 @@ public class VideoSlot : INotifyPropertyChanged
         set { _exclusive = value; SettingsChanged?.Invoke(this); }
     }
 
+    // ===== FILTER VISUAL =====
+
+    // Pilihan: "none", "punchy", "mono", atau "retro". Diterapkan di overlay sebagai filter warna.
+    private string _filter = "none";
+    public string Filter
+    {
+        get => _filter;
+        set { _filter = value ?? "none"; SettingsChanged?.Invoke(this); }   // langsung dikirim ke overlay
+    }
+
+    // Gambar thumbnail untuk kartu. Dibuat saat app berjalan, tidak disimpan ke file.
+    private ImageSource? _thumbnail;
+    public ImageSource? Thumbnail
+    {
+        get => _thumbnail;
+        set
+        {
+            _thumbnail = value;
+
+            // Brush untuk latar kartu dibuat di sini (bukan di XAML), karena binding
+            // yang ada di dalam brush XAML tidak menemukan DataContext-nya.
+            if (value == null)
+            {
+                _thumbBrush = null;
+            }
+            else
+            {
+                var brush = new ImageBrush(value) { Stretch = Stretch.UniformToFill };
+                brush.Freeze();   // "bekukan" supaya lebih ringan dipakai UI
+                _thumbBrush = brush;
+            }
+
+            Raise(nameof(Thumbnail));
+            Raise(nameof(ThumbBrush));   // beri tahu UI bahwa gambar latar berubah
+        }
+    }
+
+    // Brush siap pakai untuk latar area gambar di kartu (null kalau belum ada thumbnail)
+    private Brush? _thumbBrush;
+    public Brush? ThumbBrush => _thumbBrush;
+
     // ===== TRANSISI =====
 
     // Daftar efek yang tersedia ("static" = satu daftar dipakai bersama oleh semua slot)
@@ -264,7 +317,8 @@ public class VideoSlot : INotifyPropertyChanged
         PosY = PosY,
         Opacity = Opacity,
         Loop = Loop,
-        Exclusive = Exclusive
+        Exclusive = Exclusive,
+        Filter = Filter
     };
 
     // Kebalikannya: terapkan isi SlotData ke slot ini (dipakai saat memuat file pengaturan dan saat menyimpan editor)
@@ -277,5 +331,6 @@ public class VideoSlot : INotifyPropertyChanged
         ChromaSimilarity = d.ChromaSimilarity; ChromaSmoothness = d.ChromaSmoothness;
         Size = d.Size; PosX = d.PosX; PosY = d.PosY; Opacity = d.Opacity;
         Loop = d.Loop; Exclusive = d.Exclusive;
+        Filter = d.Filter;
     }
 }

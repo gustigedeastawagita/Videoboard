@@ -30,6 +30,7 @@ public class SlotData
     public bool Loop { get; set; }                  // Looping video
     public bool Exclusive { get; set; }             // Mode eksklusif
     public string? DisplayName { get; set; }   // nama kartu yang dipilih pengguna
+    public string Filter { get; set; } = "none";   // filter visual: none / punchy / mono / retro
 
     // SettingsStore = tempat semua urusan simpan dan muat file pengaturan.
     // "static" artinya bisa dipanggil langsung tanpa membuat object: SettingsStore.Save(...)
@@ -79,6 +80,7 @@ public class SlotData
                     Opacity = s.Opacity,
                     Loop = s.Loop,
                     Exclusive = s.Exclusive,
+                    Filter = s.Filter
                 }).ToList();
 
                 Directory.CreateDirectory(Folder);      // Buat Folder kalau belum ada

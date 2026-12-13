@@ -2,6 +2,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls;   // RadioButton
+using System.Windows.Media;      // ImageBrush, Stretch
 
 namespace Videoboard;
 
@@ -18,6 +20,10 @@ public partial class SlotEditorWindow : Window
 
         Draft = draft;
         DataContext = draft;   // semua {Binding ...} di XAML membaca dan menulis ke draft ini
+
+        // Tandai chip filter yang sesuai dengan pilihan tersimpan
+        foreach (var rb in FilterPanel.Children.OfType<RadioButton>())
+            rb.IsChecked = (string)rb.Tag == (draft.Filter ?? "none");
 
         SlotLabel.Text = $"SLOT {draft.Index + 1}";
         TitleText.Text = isNew ? "Add a video" : "Edit video";
@@ -44,15 +50,20 @@ public partial class SlotEditorWindow : Window
         RefreshFileInfo();
     }
 
-    // Perbarui tulisan di kotak file: nama, ukuran, dan format
+    // Perbarui tulisan dan gambar di kotak file: nama, ukuran, format, dan thumbnail
     private void RefreshFileInfo()
     {
+        // Kembalikan ke tampilan awal (ikon panah) dulu
+        FileThumbBox.Background = (Brush)FindResource("PurpleSoftBrush");
+        UploadIcon.Visibility = Visibility.Visible;
+
         if (Draft.FilePath is { } p && File.Exists(p))
         {
             double mb = new FileInfo(p).Length / 1024.0 / 1024.0;
             FileTitle.Text = Path.GetFileName(p);
             FileSub.Text = $"{mb:0.0} MB · {Path.GetExtension(p).TrimStart('.').ToUpper()}";
             BrowseBtn.Content = "Change";
+            LoadFileThumb(p);   // ambil thumbnail
         }
         else
         {
@@ -60,6 +71,25 @@ public partial class SlotEditorWindow : Window
             FileSub.Text = "MP4 or WebM";
             BrowseBtn.Content = "Browse";
         }
+    }
+
+    // Dipanggil saat salah satu chip filter dipilih
+    private void Filter_Checked(object sender, RoutedEventArgs e)
+    {
+        if (Draft == null) return;   // jendela masih dalam proses dibuat
+        if (sender is RadioButton rb && rb.Tag is string f) Draft.Filter = f;
+    }
+
+    // Pasang thumbnail video di kotak file (menggantikan ikon panah)
+    private async void LoadFileThumb(string path)
+    {
+        var image = await ShellThumbnail.GetAsync(path, 148, 112);
+
+        // Pastikan file yang dipilih belum berganti selagi menunggu
+        if (image == null || Draft.FilePath != path) return;
+
+        FileThumbBox.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        UploadIcon.Visibility = Visibility.Collapsed;
     }
 
     // ===== SHORTCUT =====

@@ -22,6 +22,16 @@
 const layers = new Map();
 let z = 1;   // penghitung urutan tumpukan: yang baru diputar selalu di atas
 
+let socket = null;   // koneksi WebSocket ke app (diisi oleh fungsi connect)
+
+// Lapor ke app: "playing" saat video mulai tampil, "stopped" saat video hilang.
+// Dipakai app untuk menandai kartu yang sedang diputar.
+function report(slot, state) {
+  if (socket && socket.readyState === 1) {          // 1 = koneksi sedang terbuka
+    socket.send(JSON.stringify({ type: 'state', slot, state }));
+  }
+}
+
 // Kondisi AWAL tiap efek transisi (saat masuk). Saat keluar, animasinya diputar terbalik.
 // "vw" dan "vh" = lebar dan tinggi layar, jadi geseran selalu mulai dari luar layar.
 const EFFECTS = {
@@ -47,6 +57,14 @@ function parseHex(hex) {
   return [1, 2, 3].map(i => parseInt(m[i], 16) / 255);
 }
 
+// Filter visual (dipilih di editor), diterapkan sebagai filter CSS pada elemen yang terlihat
+const FILTERS = {
+  none:   'none',
+  punchy: 'saturate(1.6) contrast(1.15)',          // warna lebih tajam dan pekat
+  mono:   'grayscale(1)',                           // hitam putih
+  retro:  'sepia(0.65) contrast(0.95) saturate(1.2)' // nuansa hangat seperti foto lama
+};
+
 // Atur ukuran, posisi, dan transparansi sebuah elemen.
 // Elemen dibuat berupa kotak (size% x size%) dengan titik tengah di (posX%, posY%).
 // Isi videonya tetap proporsional di dalam kotak itu (object-fit: contain).
@@ -58,11 +76,14 @@ function applyLayout(el, m) {
   el.style.left = (m.posX - m.size / 2) + '%';       // geser supaya titik tengahnya di posX
   el.style.top = (m.posY - m.size / 2) + '%';        // geser supaya titik tengahnya di posY
   el.style.opacity = m.opacity;
+  el.style.filter = FILTERS[m.filter] || 'none';
 }
 
 // Sambung ke app lewat WebSocket, dan sambung ulang otomatis kalau putus
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
+  socket = ws;
+
   ws.onmessage = e => {
     const m = JSON.parse(e.data);                                // ubah teks JSON jadi objek
     if (m.type === 'play') play(m);                              // putar video
@@ -82,7 +103,10 @@ function connect() {
       }
     }
   };
-  ws.onclose = () => setTimeout(connect, 1000);
+  ws.onclose = () => {
+    if (socket === ws) socket = null;                  // koneksi ini sudah mati
+    setTimeout(connect, 1000);                         // coba sambung lagi
+  };
 }
 
 // Buat canvas WebGL yang menggambar ulang video sambil membuang warna kunci.
@@ -191,7 +215,7 @@ function play(m) {
 
   // Kalau slot ini masih punya video lama, hapus langsung tanpa transisi
   const old = layers.get(m.slot);
-  if (old) remove(m.slot, old);
+  if (old) remove(m.slot, old, true);
 
   const v = document.createElement('video');
   v.volume = m.volume;
@@ -247,7 +271,11 @@ function play(m) {
       L.el.animate(fxFrames(m.inType, m.opacity),
                    { duration: m.inMs, easing: 'ease-out', fill: 'backwards' });
     }
-    v.play().catch(() => {});                // mulai putar (error autoplay diabaikan)
+    // Mulai putar. Setelah benar-benar berjalan, laporkan ke app.
+    // Dicek dulu apakah layer ini masih ada, supaya tidak melapor "playing" untuk video yang sudah dihentikan.
+    v.play()
+      .then(() => { if (layers.get(m.slot) === L) report(m.slot, 'playing'); })
+      .catch(() => {});  
   };
 }
 
@@ -270,14 +298,16 @@ function hide(slot) {
   a.onfinish = () => remove(slot, L);
 }
 
-// Hapus semua elemen sebuah layer dan bersihkan sumber dayanya
-function remove(slot, L) {
+// Hapus semua elemen sebuah layer dan bersihkan sumber dayanya.
+// silent = true berarti tidak perlu melapor "stopped" ke app (dipakai saat video langsung diganti baru).
+function remove(slot, L, silent) {
   clearInterval(L.timer);                    // hentikan timer pengecek sisa waktu
   if (L.stopGL) L.stopGL();                  // hentikan WebGL (kalau chroma key)
   L.v.pause();                               // hentikan video (juga suaranya)
   L.v.remove();                              // hapus video dari halaman
   if (L.el !== L.v) L.el.remove();           // hapus canvas dari halaman
   if (layers.get(slot) === L) layers.delete(slot);
+  if (!silent) report(slot, 'stopped');      // beri tahu app bahwa video ini sudah hilang
 }
 
 connect();

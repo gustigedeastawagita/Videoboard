@@ -21,14 +21,14 @@
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="White"/>
         <Setter Property="BorderBrush" Value="{StaticResource InkBrush}"/>
-        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="BorderThickness" Value="3"/>
         <Setter Property="CornerRadius" Value="16"/>
-        <Setter Property="Effect">
+        <!--<Setter Property="Effect">
             <Setter.Value>
-                <!-- BlurRadius=0 membuat bayangan tegas (tidak kabur); Direction=315 = kanan-bawah -->
+                BlurRadius=0 membuat bayangan tegas (tidak kabur); Direction=315 = kanan-bawah 
                 <DropShadowEffect Color="#1E1B3A" BlurRadius="0" ShadowDepth="4" Direction="315" Opacity="1"/>
             </Setter.Value>
-        </Setter>
+        </Setter>-->
     </Style>
 
     <!-- ===== TOMBOL UTAMA (ungu) ===== -->
@@ -440,7 +440,37 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
 
+    <!-- ===== CHIP PILIHAN FILTER: tombol radio berbentuk kotak membulat ===== -->
+    <Style x:Key="FilterChip" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bd" Background="White" BorderBrush="#CFCDE0" BorderThickness="2"
+                            CornerRadius="12" Padding="10,9">
+                        <Grid>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                            <!-- tanda centang, hanya terlihat kalau chip dipilih -->
+                            <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       Foreground="{StaticResource PurpleBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Visibility="Collapsed"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource PurpleBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="#F6F3FF"/>
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
 </ResourceDictionary>

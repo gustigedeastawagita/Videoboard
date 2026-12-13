@@ -9,7 +9,51 @@
 
         <!-- ===== KARTU VIDEO (slot yang sudah berisi video) ===== -->
         <DataTemplate x:Key="VideoCard">
-            <Border Style="{StaticResource Card}">
+            <!-- Tambahkan RenderTransformOrigin dan RenderTransform pada Border paling luar -->
+            <Border RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <TranslateTransform Y="0"/>
+                </Border.RenderTransform>
+
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Style.Triggers>
+                            <!-- 1. Trigger saat video diputar (IsPlaying) -->
+                            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                <Setter Property="BorderBrush" Value="{StaticResource GreenBrush}"/>
+                            </DataTrigger>
+
+                            <!-- 2. Trigger BARU: Efek kartu terangkat saat di-hover -->
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                     To="-3" Duration="0:0:0.18"> <!-- To="-3" Mengeser sebanyak 6px -->
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                     To="0" Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
@@ -23,6 +67,44 @@
                                 <!-- segitiga besar samar sebagai pengganti gambar (sementara) -->
                                 <Path Data="M0,0 L0,46 L40,23 Z" Fill="White" Opacity="0.35"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                <!-- Thumbnail asli. Menutupi segitiga di bawahnya kalau berhasil dibuat.
+                                    Memakai ImageBrush supaya sudut atasnya ikut membulat. Kalau Thumbnail kosong, tidak tampak apa-apa. -->
+                                <Border CornerRadius="14,14,0,0" Background="{Binding ThumbBrush}"/>
+
+                                <!-- BARU: lencana "PLAYING" di kiri atas, hanya terlihat saat video sedang diputar -->
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="10,4"
+                                        CornerRadius="9" Background="{StaticResource GreenBrush}"
+                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <!-- bawaannya tersembunyi, muncul kalau IsPlaying = True -->
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <!-- titik putih yang berkedip pelan -->
+                                        <Ellipse Width="8" Height="8" Fill="White" VerticalAlignment="Center">
+                                            <Ellipse.Triggers>
+                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                    <BeginStoryboard>
+                                                        <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             From="1" To="0.25" Duration="0:0:0.7"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </EventTrigger>
+                                            </Ellipse.Triggers>
+                                        </Ellipse>
+                                        <TextBlock Text="PLAYING" Foreground="White" FontSize="11"
+                                                   FontWeight="ExtraBold" Margin="6,0,0,0"/>
+                                    </StackPanel>
+                                </Border>
 
                                 <!-- lencana play kecil di kiri bawah -->
                                 <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12"
@@ -51,9 +133,19 @@
                         </Border>
                     </Button>
 
-                    <!-- Bagian bawah: judul, nomor slot, menu -->
-                    <Border Grid.Row="1" Padding="16,12"
-                            BorderBrush="{StaticResource InkBrush}" BorderThickness="0,2,0,0">
+                    <!-- Bagian bawah: judul, nomor slot, menu.
+                         BARU: garis pemisah di atasnya ikut jadi hijau saat video diputar. -->
+                    <Border Grid.Row="1" Padding="16,12" BorderThickness="0,2,0,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{StaticResource InkBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource GreenBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <Grid>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,90,0">
                                 <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold"

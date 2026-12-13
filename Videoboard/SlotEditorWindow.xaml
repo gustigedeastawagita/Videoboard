@@ -8,6 +8,34 @@
         FontFamily="Segoe UI" Foreground="{StaticResource InkBrush}"
         KeyDown="Window_KeyDown">
 
+    <Window.Resources>
+        <!-- kotak kecil berwarna sebagai ilustrasi tiap filter -->
+        <LinearGradientBrush x:Key="SwatchNone" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F7D154" Offset="0"/>
+            <GradientStop Color="#F7D154" Offset="0.5"/>
+            <GradientStop Color="#8E7CF0" Offset="0.5"/>
+            <GradientStop Color="#8E7CF0" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SwatchPunchy" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF4F7B" Offset="0"/>
+            <GradientStop Color="#FF4F7B" Offset="0.5"/>
+            <GradientStop Color="#2ED3A0" Offset="0.5"/>
+            <GradientStop Color="#2ED3A0" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SwatchMono" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F2F2F2" Offset="0"/>
+            <GradientStop Color="#F2F2F2" Offset="0.5"/>
+            <GradientStop Color="#4A4A4A" Offset="0.5"/>
+            <GradientStop Color="#4A4A4A" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SwatchRetro" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F0A35A" Offset="0"/>
+            <GradientStop Color="#F0A35A" Offset="0.5"/>
+            <GradientStop Color="#8A5A4A" Offset="0.5"/>
+            <GradientStop Color="#8A5A4A" Offset="1"/>
+        </LinearGradientBrush>
+    </Window.Resources>
+
     <!-- Kartu putih utama. Margin 16 menyisakan ruang untuk bayangan. -->
     <Border Style="{StaticResource Card}" CornerRadius="22" Margin="16">
         <Grid>
@@ -49,13 +77,12 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Border Width="74" Height="56" CornerRadius="12" Background="{StaticResource PurpleSoftBrush}"
-                                    BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
-                                <!-- ikon panah ke atas (upload) -->
-                                <Path Data="M12,17 V4 M6,10 L12,4 L18,10 M3,17 V21 H21 V17"
-                                      Stroke="{StaticResource PurpleBrush}" StrokeThickness="2.5"
-                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border x:Name="FileThumbBox" Width="74" Height="56" CornerRadius="12" Background="{StaticResource PurpleSoftBrush}"
+                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                                    <Path x:Name="UploadIcon" Data="M12,17 V4 M6,10 L12,4 L18,10 M3,17 V21 H21 V17"
+                                  Stroke="{StaticResource PurpleBrush}" StrokeThickness="2.5"
+                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="FileTitle" Text="Choose a video file" FontWeight="Bold"
@@ -73,6 +100,44 @@
                     <TextBlock Text="Display name" FontSize="12" FontWeight="SemiBold" Margin="0,20,0,6"/>
                     <TextBox x:Name="NameBox" Style="{StaticResource Input}" MaxLength="40"
                              Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <!-- Visual filter: 4 pilihan (None, Punchy, Mono, Retro) -->
+                    <TextBlock Text="Visual filter" FontSize="12" FontWeight="SemiBold" Margin="0,20,0,0"/>
+                    <TextBlock Text="Applied to the overlay output" FontSize="11"
+                               Foreground="{StaticResource MutedBrush}" Margin="0,2,0,8"/>
+                    <UniformGrid x:Name="FilterPanel" Columns="4">
+                        <RadioButton Style="{StaticResource FilterChip}" Tag="none" Margin="0,0,8,0"
+                                     Checked="Filter_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource SwatchNone}"
+                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="1.5"/>
+                                <TextBlock Text="None" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource FilterChip}" Tag="punchy" Margin="0,0,8,0"
+                                     Checked="Filter_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource SwatchPunchy}"
+                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="1.5"/>
+                                <TextBlock Text="Punchy" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource FilterChip}" Tag="mono" Margin="0,0,8,0"
+                                     Checked="Filter_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource SwatchMono}"
+                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="1.5"/>
+                                <TextBlock Text="Mono" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource FilterChip}" Tag="retro" Checked="Filter_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource SwatchRetro}"
+                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="1.5"/>
+                                <TextBlock Text="Retro" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </UniformGrid>
 
                     <!-- Volume -->
                     <Grid Margin="0,22,0,0">

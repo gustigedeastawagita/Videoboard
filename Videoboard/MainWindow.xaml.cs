@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;  // ObservableCollection
 using System.ComponentModel;           // CancelEventArgs
 using System.IO;
 using System.Windows;
+using System.Text.Json;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;            // Brush
@@ -49,7 +50,13 @@ public partial class MainWindow : Window
         foreach (var slot in _slots)
         {
             slot.SettingsChanged += OnSlotSettingsChanged;    // volume/mute/chroma/dll berubah -> kirim ke overlay
-            slot.PropertyChanged += (_, _) => ScheduleSave(); // nama, file, shortcut, transisi berubah -> simpan
+            // Perubahan data -> simpan. Status "sedang diputar" dan durasi dikecualikan karena tidak perlu disimpan.
+            slot.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(VideoSlot.IsPlaying) or nameof(VideoSlot.DurationText)
+                   or nameof(VideoSlot.Thumbnail) or nameof(VideoSlot.ThumbBrush)) return;
+                ScheduleSave();
+            };
         }
 
         // 4. Saat timer habis, simpan ke file
@@ -68,10 +75,24 @@ public partial class MainWindow : Window
         // 7. Tampilkan URL overlay dan status awal; perbarui status saat overlay tersambung/terputus
         OverlayUrlBox.Text = $"http://localhost:{OverlayServer.Port}/overlay.html";
         UpdateStatus(0);
-        _server.ClientsChanged += n => Dispatcher.InvokeAsync(() => UpdateStatus(n));
+
+        // Saat jumlah overlay tersambung berubah: perbarui status, dan kalau tidak ada yang tersambung,
+        // anggap tidak ada video yang sedang diputar
+        _server.ClientsChanged += n => Dispatcher.InvokeAsync(() =>
+        {
+            UpdateStatus(n);
+            if (n == 0) foreach (var s in _slots) s.IsPlaying = false;
+        });
+
+        // Terima laporan dari overlay ("slot X mulai diputar / berhenti")
+        _server.MessageReceived += OnOverlayMessage;
 
         // 8. Baca durasi video yang sudah tersimpan (untuk lencana di kartu)
-        foreach (var slot in _slots) ProbeDuration(slot);
+        foreach (var slot in _slots)
+        {
+            ProbeDuration(slot);     // baca durasi
+            LoadThumbnail(slot);     // buat thumbnail
+        }
 
         // 9. Setelah jendela tampil, jalankan server
         Loaded += async (_, _) =>
@@ -123,7 +144,8 @@ public partial class MainWindow : Window
             posX = s.PosX,
             posY = s.PosY,
             opacity = s.Opacity,
-            loop = s.Loop
+            loop = s.Loop,
+            filter = s.Filter
         });
 
         ScheduleSave();
@@ -141,6 +163,42 @@ public partial class MainWindow : Window
     {
         if (slot.FilePath is null) { slot.DurationText = ""; return; }
         MediaProbe.GetDuration(slot.FilePath, d => slot.DurationText = $"{(int)d.TotalMinutes}:{d.Seconds:00}");
+    }
+
+    // Minta thumbnail dari Windows untuk video sebuah slot, lalu pasang di kartu
+    private async void LoadThumbnail(VideoSlot slot)
+    {
+        var path = slot.FilePath;
+        if (path is null) { slot.Thumbnail = null; return; }   // slot kosong: tidak ada thumbnail
+
+        var image = await ShellThumbnail.GetAsync(path, 560, 372);
+
+        // Pastikan video di slot ini belum diganti selagi kita menunggu
+        if (slot.FilePath == path) slot.Thumbnail = image;
+    }
+
+    // Membaca laporan dari overlay, bentuknya: {"type":"state","slot":2,"state":"playing"}
+    private void OnOverlayMessage(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.GetProperty("type").GetString() != "state") return; // abaikan jenis pesan lain
+
+            int slot = root.GetProperty("slot").GetInt32();
+            bool playing = root.GetProperty("state").GetString() == "playing";
+
+            // Pesan datang dari thread lain, jadi ubah ui lewat dispatcher
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (slot >= 0 && slot < _slots.Count) _slots[slot].IsPlaying = playing;
+            });
+        }
+        catch
+        {
+            // Pesan rusak, abaikan saja
+        }
     }
 
     // ===== SHORTCUT =====
@@ -243,7 +301,8 @@ public partial class MainWindow : Window
             posY = slot.PosY,
             opacity = slot.Opacity,
             loop = slot.Loop,
-            exclusive = slot.Exclusive
+            exclusive = slot.Exclusive,
+            filter = slot.Filter
         });
     }
 
@@ -305,6 +364,7 @@ public partial class MainWindow : Window
         slot.FilePath = null;
         slot.DisplayName = null;
         slot.DurationText = "";
+        slot.Thumbnail = null;
     }
 
     // Buka editor modal untuk menambah/mengedit video di sebuah slot
@@ -326,6 +386,7 @@ public partial class MainWindow : Window
         OnSlotSettingsChanged(slot);   // kirim pengaturan baru ke overlay + jadwalkan simpan
         ApplyHotkey(slot);             // daftarkan shortcut baru ke Windows
         ProbeDuration(slot);           // perbarui durasi di kartu
+        LoadThumbnail(slot);           // perbarui thumbnail di kartu
     }
 
     // ===== TAB, TOMBOL LAIN =====

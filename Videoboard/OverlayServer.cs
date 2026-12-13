@@ -25,6 +25,8 @@ public class OverlayServer
     // Dipanggil setiap kali jumlah halaman overlay yang tersambung berubah
     public event Action<int>? ClientsChanged;
 
+    public event Action<string>? MessageReceived;
+
     public async Task StartAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -62,6 +64,10 @@ public class OverlayServer
                 {
                     var r = await ws.ReceiveAsync(buf, CancellationToken.None);
                     if (r.MessageType == WebSocketMessageType.Close) break;
+
+                    // Kalau pesan berupa teks, teruskan ke pendengar
+                    if (r.MessageType == WebSocketMessageType.Close) break;
+                        MessageReceived?.Invoke(Encoding.UTF8.GetString(buf, 0, r.Count));
                 }
             }
             catch
