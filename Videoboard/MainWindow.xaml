@@ -226,39 +226,87 @@
                 </Grid.RowDefinitions>
 
                 <!-- ===== HEADER ===== -->
-                <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,2">
+                <Grid Grid.Row="0" ClipToBounds="False">
+
+                    <!-- Background navbar dilebarkan secara visual -->
+                    <Border Width="1280"
+                        HorizontalAlignment="Center"
+                        Background="White"
+                        BorderBrush="{StaticResource LineBrush}"
+                        BorderThickness="0,0,0,2"
+                        RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <ScaleTransform ScaleX="3" ScaleY="1"/>
+                        </Border.RenderTransform>
+                    </Border>
+
+                    <!-- ISI NAVBAR: tetap di dalam Viewbox -->
                     <Grid Margin="28,0">
-                        <!-- logo + nama app -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Border Width="42" Height="34" CornerRadius="10" Background="{StaticResource PurpleBrush}"
-                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
-                                <Path Data="M0,0 L0,12 L10,6 Z" Fill="White"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                        <!-- Logo -->
+                        <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center">
+                            <Border Width="42" Height="34"
+                                CornerRadius="10"
+                                Background="{StaticResource PurpleBrush}"
+                                BorderBrush="{StaticResource InkBrush}"
+                                BorderThickness="2">
+                                <Path Data="M0,0 L0,12 L10,6 Z"
+                                  Fill="White"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
                             </Border>
-                            <TextBlock Text="Videoboard!" FontSize="24" FontWeight="ExtraBold" Margin="12,0,0,0"
-                                   VerticalAlignment="Center"/>
+
+                            <TextBlock Text="Videoboard!"
+                               FontSize="24"
+                               FontWeight="ExtraBold"
+                               Margin="12,0,0,0"
+                               VerticalAlignment="Center"/>
                         </StackPanel>
 
-                        <!-- tab -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <RadioButton x:Name="TabBoard" Style="{StaticResource NavTab}" Content="Video board"
-                                     IsChecked="True" Checked="Tab_Checked"/>
-                            <RadioButton x:Name="TabObs" Style="{StaticResource NavTab}" Content="OBS settings"
-                                     Checked="Tab_Checked"/>
+                        <!-- Tab tengah -->
+                        <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center">
+                            <RadioButton x:Name="TabBoard"
+                                 Style="{StaticResource NavTab}"
+                                 Content="Video board"
+                                 IsChecked="True"
+                                 Checked="Tab_Checked"/>
+
+                            <RadioButton x:Name="TabObs"
+                                 Style="{StaticResource NavTab}"
+                                 Content="OBS settings"
+                                 Checked="Tab_Checked"/>
                         </StackPanel>
 
-                        <!-- status koneksi overlay (warnanya diatur dari kode) -->
-                        <Border x:Name="StatusPill" HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Padding="14,7" CornerRadius="12" BorderThickness="1.5"
-                            Background="#FFF4D6" BorderBrush="#F0D58A">
+                        <!-- Status kanan -->
+                        <Border x:Name="StatusPill"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Padding="14,7"
+                            CornerRadius="12"
+                            BorderThickness="1.5"
+                            Background="#FFF4D6"
+                            BorderBrush="#F0D58A">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E0A526" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="StatusLabel" Text="Waiting for OBS" FontSize="12" FontWeight="Bold"
-                                       Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <Ellipse x:Name="StatusDot"
+                                     Width="8"
+                                     Height="8"
+                                     Fill="#E0A526"
+                                     VerticalAlignment="Center"/>
+
+                                <TextBlock x:Name="StatusLabel"
+                                   Text="Waiting for OBS"
+                                   FontSize="12"
+                                   FontWeight="Bold"
+                                   Margin="8,0,0,0"
+                                   VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
+
                     </Grid>
-                </Border>
+                </Grid>
 
                 <!-- ===== VIDEO BOARD ===== -->
                 <Grid x:Name="BoardView" Grid.Row="1">
