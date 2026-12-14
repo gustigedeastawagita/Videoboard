@@ -14,4 +14,7 @@
 	<ItemGroup>
 		<Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
+	<ItemGroup>
+	  <PackageReference Include="QRCoder" Version="1.9.0" />
+	</ItemGroup>
 </Project>

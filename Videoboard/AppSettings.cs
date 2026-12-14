@@ -2,7 +2,7 @@
 using System.Text.Json;                // mengubah data jadi teks JSON dan sebaliknya
 using System.Text.Json.Serialization;  // JsonStringEnumConverter (simpan Key sebagai nama)
 using System.Windows.Input;            // tipe Key dan ModifierKeys
-
+using System.Security.Cryptography;    // RandomNumberGenerator : membuat kunci acak
 namespace Videoboard;
 
 // AppSettings = pengaturan yang berlaku untuk seluruh app (bukan per slot)
@@ -14,6 +14,12 @@ public class AppSettings
 
     // Saklar : untuk toggle fitur shortcut
     public bool ShortcutsEnabled { get; set; } = true;
+
+    // Remote lewat hp
+    public bool RemoteEnabled { get; set; } // Aktifkan untuk server ke hp
+    public string RemoteKey { get; set; } = ""; // Key rahasia untuk link ke hp
+    // Membuat kunci acak
+    public static string NewKey() => Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
 
     // Lokasi file: C:\Users\NamaKamu\AppData\Roaming\Videoboard\app.json
     private static readonly string Folder = Path.Combine(
@@ -30,15 +36,26 @@ public class AppSettings
     // Muat dari file. Kalau belum ada atau rusak, pakai nilai bawaan.
     public static AppSettings Load()
     {
+        AppSettings settings;
         try
         {
-            if (!File.Exists(SettingsFile)) return new();
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsFile), Options) ?? new();
+            settings = File.Exists(SettingsFile)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsFile), Options) ?? new AppSettings()
+                : new AppSettings();
         }
         catch
         {
-            return new();   // file rusak: mulai dari bawaan daripada crash
+            settings = new AppSettings();   // file rusak: mulai dari bawaan daripada crash
         }
+
+        // buat kunci acak lalu simpan
+        if (string.IsNullOrEmpty(settings.RemoteKey))
+        {
+            settings.RemoteKey = NewKey();
+            settings.Save();
+        }
+
+        return settings;
     }
 
     // Simpan ke file. Kalau gagal, app tidak boleh crash.

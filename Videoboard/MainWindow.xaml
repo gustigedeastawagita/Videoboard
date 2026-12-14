@@ -210,10 +210,10 @@
     <Grid>
 
         <!-- ======================================= -->
-        <!-- UI UTAMA CLIPPOP!                       -->
+        <!-- UI UTAMA                                -->
         <!-- ======================================= -->
 
-        <!-- BARU: Viewbox menskalakan seluruh isi di dalamnya mengikuti ukuran jendela.
+        <!-- Viewbox menskalakan seluruh isi di dalamnya mengikuti ukuran jendela.
              Isinya punya ukuran desain tetap 1280 x 720, lalu diperbesar/diperkecil secara proporsional. -->
         <Viewbox Stretch="Uniform">
             <Grid x:Name="MainContent" Width="1280" Height="720"
@@ -277,6 +277,12 @@
                             <RadioButton x:Name="TabObs"
                                  Style="{StaticResource NavTab}"
                                  Content="OBS settings"
+                                 Checked="Tab_Checked"/>
+
+                            <!-- BARU: tab ketiga untuk remote HP -->
+                            <RadioButton x:Name="TabRemote"
+                                 Style="{StaticResource NavTab}"
+                                 Content="Phone remote"
                                  Checked="Tab_Checked"/>
                         </StackPanel>
 
@@ -407,7 +413,7 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <!-- BARU: saklar utama. Mati = semua shortcut dilepas, keyboard normal kembali -->
+                                    <!-- Saklar utama. Mati = semua shortcut dilepas, keyboard normal kembali -->
                                     <Grid Margin="0,18,0,0">
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="Enable shortcuts" FontWeight="SemiBold" FontSize="13"/>
@@ -445,6 +451,75 @@
                     </StackPanel>
                 </ScrollViewer>
 
+                <!-- ===== BARU: PHONE REMOTE ===== -->
+                <ScrollViewer x:Name="RemoteView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Width="1020" Margin="0,28,0,28" HorizontalAlignment="Center">
+                        <TextBlock Text="PLAY FROM ANYWHERE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"/>
+                        <TextBlock Text="Phone remote" FontSize="38" FontWeight="ExtraBold" Margin="0,2,0,0"/>
+                        <TextBlock Text="Scan the QR code or open the link on your phone to trigger your videos."
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,24"/>
+
+                        <Border Style="{StaticResource Card}" CornerRadius="20" Padding="28" MinHeight="300">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Kiri: kotak QR -->
+                                <Border Width="260" Height="260" CornerRadius="16" Background="White" VerticalAlignment="Top"
+                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                    <Grid>
+                                        <Image x:Name="QrImage" Margin="12" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                        <!-- tulisan saat remote belum dinyalakan -->
+                                        <TextBlock x:Name="RemoteOffHint" Text="Turn on the phone remote to get a QR code"
+                                                   TextWrapping="Wrap" TextAlignment="Center" Margin="28" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Kanan: saklar, link, dan petunjuk -->
+                                <StackPanel Grid.Column="1" Margin="32,0,0,0">
+                                    <Grid>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Enable phone remote" FontWeight="SemiBold" FontSize="14"/>
+                                            <TextBlock Text="Lets phones on your Wi-Fi play your videos" FontSize="11"
+                                                       Foreground="{StaticResource MutedBrush}"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="RemoteSwitch" Style="{StaticResource Switch}"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Click="RemoteSwitch_Click"/>
+                                    </Grid>
+
+                                    <!-- Hanya terlihat saat remote menyala -->
+                                    <StackPanel x:Name="RemotePanel" Visibility="Collapsed">
+                                        <TextBlock Text="Remote link" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="RemoteUrlBox" Style="{StaticResource Input}" IsReadOnly="True"/>
+                                            <Button x:Name="RemoteCopyBtn" Grid.Column="1" Content="Copy link" Margin="10,0,0,0"
+                                                    Style="{StaticResource OutlineButton}" Click="RemoteCopy_Click"/>
+                                        </Grid>
+
+                                        <TextBlock x:Name="RemoteStatusText" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold"
+                                                   Margin="0,10,0,0"/>
+
+                                        <Button Content="Reset link" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                                Style="{StaticResource OutlineButton}" Padding="14,7" FontSize="12"
+                                                Click="ResetRemoteKey_Click"/>
+
+                                        <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,16,0,0"
+                                                   Text="Your phone and this PC must be on the same Wi-Fi (or the PC must be connected to your phone's hotspot). Windows may ask for firewall permission the first time: choose Allow for private networks. Anyone with this link can control your videos, so use Reset link if it leaks."/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
                 <!-- ===== LAPISAN GELAP (di belakang modal editor) ===== -->
                 <Grid x:Name="DimLayer" Grid.RowSpan="2"
                   Background="#991E1B3A"
@@ -452,12 +527,12 @@
 
             </Grid>
         </Viewbox>
-        <!-- BARU: penutup Viewbox. Splash di bawah ini sengaja berada di luar Viewbox
+        <!-- Penutup Viewbox. Splash di bawah ini sengaja berada di luar Viewbox
              supaya tetap memenuhi seluruh jendela. -->
 
 
         <!-- ======================================= -->
-        <!-- SPLASH SCREEN CLIPPOP!                  -->
+        <!-- SPLASH SCREEN                           -->
         <!-- ======================================= -->
         <Grid x:Name="SplashContent"
               Panel.ZIndex="100"

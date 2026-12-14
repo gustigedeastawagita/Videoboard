@@ -13,6 +13,12 @@ using System.Windows.Media.Animation;   // DoubleAnimation (animasi splash)
 using System.Windows.Threading;         // DispatcherTimer
 using static Videoboard.SlotData;       // supaya SettingsStore bisa dipanggil langsung
 
+// Remote
+using System.Net;                       // IP Address
+using System.Net.NetworkInformation;    // Mencari alamat ip pc
+using System.Net.Sockets;               // Address family
+using System.Windows.Media.Imaging;     // Membuat thumbnail untuk hp
+
 namespace Videoboard;
 
 public partial class MainWindow : Window
@@ -79,6 +85,22 @@ public partial class MainWindow : Window
         // 6. Beri tahu server cara mencari file video dari nomor slot
         _server.ResolvePath = id => id >= 0 && id < _slots.Count ? _slots[id].FilePath : null;
 
+        // Hubungkan server dengan fitur remote hp
+        _server.RemoteKey = _app.RemoteKey;
+        _server.RemoteSnapshot = BuildRemoteSnapshot;
+        _server.RemoteThumbnail = BuildRemoteThumb;
+        _server.RemotePlay = id => Dispatcher.InvokeAsync(() =>
+        {
+            if (id >= 0 && id < _slots.Count) _ = PlaySlot(_slots[id]);
+        });
+
+        _server.RemoteStop = id => Dispatcher.InvokeAsync(() =>
+        {
+            if (id >= 0 && id < _slots.Count) _ = StopSlot(_slots[id]);
+        });
+
+        _server.RemoteStopAll = () => Dispatcher.InvokeAsync(() => { _ = StopAllAsync(); });
+
         // 7. Tampilkan URL overlay dan status awal
         OverlayUrlBox.Text = $"http://localhost:{OverlayServer.Port}/overlay.html";
         UpdateStatus(0);
@@ -107,11 +129,12 @@ public partial class MainWindow : Window
             FitToAspect();             // sesuaikan tinggi jendela dengan proporsi 16:9
             _ = RunSplashAsync();      // splash berjalan sambil server dinyalakan
 
-            try { await _server.StartAsync(); }
+            try { await _server.StartAsync(_app.RemoteEnabled); }   // nyalakan server (mode jaringan sesuai pengaturan)
             catch (Exception ex)
             {
                 MessageBox.Show($"Could not start the overlay server. Is port {OverlayServer.Port} already in use?\n\n{ex.Message}");
             }
+            RefreshRemoteUi();   // tampilkan QR dan link kalau remote menyala
         };
     }
 
@@ -467,10 +490,11 @@ public partial class MainWindow : Window
     // Ganti halaman saat tab diklik
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if (BoardView == null || ObsView == null) return;   // masih proses pembuatan jendela
+        if (BoardView == null || ObsView == null || RemoteView == null) return;   // masih proses pembuatan jendela
 
         BoardView.Visibility = TabBoard.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ObsView.Visibility = TabObs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        RemoteView.Visibility = TabRemote.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Tombol Copy: salin URL overlay ke clipboard
@@ -557,6 +581,158 @@ public partial class MainWindow : Window
         _saveTimer.Stop();
         SettingsStore.Save(_slots);   // simpan terakhir kali, supaya perubahan terakhir tidak hilang
         _hotkeys?.Dispose();          // lepas semua shortcut dari Windows
-        _server.StopAsync().GetAwaiter().GetResult();
+
+        // Matikan server di thread lain dan tunggu paling lama 2 detik,
+        // supaya penutupan tidak tersendat kalau ada permintaan dari HP yang sedang berjalan.
+        try { Task.Run(() => _server.StopAsync()).Wait(TimeSpan.FromSeconds(2)); }
+        catch { }
+    }
+
+    // ===== REMOTE HP =====
+
+    // Daftar video yang dikirim ke halaman remote di HP.
+    // Dipanggil dari thread server, jadi pembacaannya dijalankan di thread UI lewat Dispatcher.
+    private object? BuildRemoteSnapshot()
+    {
+        return Dispatcher.Invoke<object?>(
+            () => _slots.Select(s => new
+            {
+                index = s.Index,
+                title = s.Title,
+                hasVideo = s.HasVideo,
+                playing = s.IsPlaying,
+                duration = s.DurationText,
+                // Nomor "versi" thumbnail: berubah kalau gambarnya berganti, supaya HP memuat ulang gambarnya
+                thumbVersion = s.Thumbnail == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s.Thumbnail)
+            }).ToList(),
+            DispatcherPriority.Normal, CancellationToken.None, TimeSpan.FromSeconds(1));
+    }
+
+    // Gambar thumbnail (JPEG) sebuah slot untuk ditampilkan di HP
+    private byte[]? BuildRemoteThumb(int id)
+    {
+        return Dispatcher.Invoke<byte[]?>(
+            () =>
+            {
+                if (id < 0 || id >= _slots.Count) return null;
+                if (_slots[id].Thumbnail is not BitmapSource source) return null;
+
+                try
+                {
+                    // JPEG tidak mendukung transparansi, jadi ubah dulu ke format tanpa alpha
+                    var rgb = new FormatConvertedBitmap(source, PixelFormats.Bgr24, null, 0);
+                    var encoder = new JpegBitmapEncoder { QualityLevel = 80 };
+                    encoder.Frames.Add(BitmapFrame.Create(rgb));
+
+                    using var ms = new MemoryStream();
+                    encoder.Save(ms);
+                    return ms.ToArray();
+                }
+                catch
+                {
+                    return null;
+                }
+            },
+            DispatcherPriority.Normal, CancellationToken.None, TimeSpan.FromSeconds(1));
+    }
+
+    // Cari alamat IP PC di jaringan rumah (contoh 192.168.1.5)
+    private static string? GetLanIp()
+    {
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.OperationalStatus != OperationalStatus.Up) continue;   // adapter harus aktif
+            if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+
+            var props = ni.GetIPProperties();
+
+            // Hanya adapter yang punya gateway (benar-benar terhubung ke router), supaya adapter virtual terlewat
+            bool hasGateway = props.GatewayAddresses.Any(g =>
+                g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+            if (!hasGateway) continue;
+
+            var ip = props.UnicastAddresses
+                .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
+            if (ip != null) return ip.ToString();
+        }
+        return null;
+    }
+
+    // Perbarui halaman "Phone remote": saklar, link, dan kode QR
+    private void RefreshRemoteUi()
+    {
+        bool on = _app.RemoteEnabled;
+        RemoteSwitch.IsChecked = on;
+        RemotePanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        RemoteOffHint.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!on)
+        {
+            RemoteUrlBox.Text = "";
+            QrImage.Source = null;
+            return;
+        }
+
+        var ip = GetLanIp();
+        if (ip == null)
+        {
+            RemoteUrlBox.Text = "";
+            QrImage.Source = null;
+            RemoteStatusText.Text = "No network found. Connect this PC to Wi-Fi or a router, then switch the remote off and on again.";
+            return;
+        }
+
+        string url = $"http://{ip}:{OverlayServer.Port}/remote.html?key={_app.RemoteKey}";
+        RemoteUrlBox.Text = url;
+        QrImage.Source = QrHelper.Create(url);
+        RemoteStatusText.Text = $"Ready. Scan the code with your phone camera (PC address: {ip}).";
+    }
+
+    // Saklar "Enable phone remote" diklik
+    private async void RemoteSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = RemoteSwitch.IsChecked == true;
+        _app.RemoteEnabled = on;
+        _app.Save();
+
+        try
+        {
+            // Server dimulai ulang dengan mode jaringan yang baru.
+            // Overlay di OBS tersambung kembali otomatis dalam sekitar 1 detik.
+            await _server.RestartAsync(on);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not change remote access.\n\n{ex.Message}");
+            _app.RemoteEnabled = false;
+            _app.Save();
+            try { await _server.RestartAsync(false); } catch { }
+        }
+
+        RefreshRemoteUi();
+    }
+
+    // Tombol "Reset link": buat kunci baru (link lama langsung tidak berlaku)
+    private void ResetRemoteKey_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show("Create a new link? Phones using the old link will stop working.",
+                                     "ClipPop", MessageBoxButton.YesNo);
+        if (answer != MessageBoxResult.Yes) return;
+
+        _app.RemoteKey = AppSettings.NewKey();
+        _app.Save();
+        _server.RemoteKey = _app.RemoteKey;
+        RefreshRemoteUi();
+    }
+
+    // Tombol "Copy link"
+    private async void RemoteCopy_Click(object sender, RoutedEventArgs e)
+    {
+        try { Clipboard.SetText(RemoteUrlBox.Text); }
+        catch { return; }   // clipboard kadang sedang dipakai program lain; abaikan saja
+
+        RemoteCopyBtn.Content = "Copied!";
+        await Task.Delay(1500);
+        RemoteCopyBtn.Content = "Copy link";
     }
 }
