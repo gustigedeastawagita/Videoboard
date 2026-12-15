@@ -16,6 +16,9 @@
     <!-- garis tipis -->
     <SolidColorBrush x:Key="GreenBrush" Color="#37B678"/>
     <!-- hijau status -->
+    
+    <!-- Font untuk judul besar -->
+    <FontFamily x:Key="HeadFont">Segoe UI</FontFamily>
 
     <!-- ===== KARTU: border tebal + bayangan keras di kanan-bawah ===== -->
     <Style x:Key="Card" TargetType="Border">

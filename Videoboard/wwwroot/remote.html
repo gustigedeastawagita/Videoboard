@@ -65,7 +65,7 @@
 
 		<header>
 			<div class="logo"></div>
-			<h1>Videoboard!</h1>
+			<h1>Wimoo!</h1>
 			<span class="dot" id="dot"></span>
 			<span class="spacer"></span>
 			<button class="btn" id="stopAll">Stop all</button>
@@ -177,7 +177,7 @@ function update(slots) {
     if (!present.has(entry[0])) { entry[1].el.remove(); cards.delete(entry[0]); }
   }
 
-  showMessage(present.size === 0 ? 'No videos yet. Add some in Videoboard on your PC.' : '');
+  showMessage(present.size === 0 ? 'No videos yet. Add some in Wimoo on your PC.' : '');
 }
 
 // Ambil data terbaru dari app (dipanggil tiap detik)
@@ -187,7 +187,7 @@ async function refresh() {
     const res = await api('slots');
     if (res.status === 401) {
       dot.classList.remove('ok');
-      showMessage('This link is no longer valid. Scan the QR code in Videoboard again.');
+      showMessage('This link is no longer valid. Scan the QR code in Wimoo again.');
       return;
     }
     if (!res.ok) throw new Error('bad status');
@@ -195,13 +195,13 @@ async function refresh() {
     dot.classList.add('ok');
   } catch (e) {
     dot.classList.remove('ok');
-    showMessage("Can't reach your PC. Check that Videoboard is open and both devices are on the same Wi-Fi.");
+    showMessage("Can't reach your PC. Check that Wimoo is open and both devices are on the same Wi-Fi.");
   }
 }
 
 document.getElementById('stopAll').onclick = function () { act('stopall'); };
 
-if (!KEY) showMessage('Open this page using the link or QR code from Videoboard.');
+if (!KEY) showMessage('Open this page using the link or QR code from Wimoo.');
 else { refresh(); setInterval(refresh, 1000); }
 
 /* ]]> */

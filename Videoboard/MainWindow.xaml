@@ -1,7 +1,8 @@
 ﻿<Window x:Class="Videoboard.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Videoboard!" Height="759" Width="1296" MinWidth="720"
+        Icon="/Assets/app-icon.ico"
+        Title="Wimoo!" Height="759" Width="1296" MinWidth="720"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource InkBrush}"
         FontFamily="Segoe UI" Closing="Window_Closing">
     <!-- Height/Width disesuaikan (area isi 1280 x 720 + judul dan bingkai), MinHeight dihapus
@@ -61,21 +62,24 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Area gambar: klik = putar video -->
-                    <Button Style="{StaticResource FlatButton}" Click="Play_Click">
+                    <!-- Area gambar. Terdiri dari tiga lapisan yang ditumpuk:
+     1) gambar + lencana (hanya tampilan), 2) tombol klik "putar" di seluruh area, 3) tombol kecil play/stop di pojok. -->
+                    <Grid>
+
+                        <!-- LAPISAN 1: gambar dan lencana (hanya tampilan, tidak bisa diklik) -->
                         <Border Background="{Binding Accent}" CornerRadius="14,14,0,0">
                             <Grid>
                                 <!-- segitiga besar samar (terlihat kalau thumbnail belum ada) -->
                                 <Path Data="M0,0 L0,46 L40,23 Z" Fill="White" Opacity="0.35"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                                 <!-- thumbnail asli (kosong kalau belum berhasil dibuat) -->
                                 <Border CornerRadius="14,14,0,0" Background="{Binding ThumbBrush}"/>
 
                                 <!-- lencana PLAYING: hanya terlihat saat video diputar -->
                                 <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="10,4"
-                                        CornerRadius="9" Background="{StaticResource GreenBrush}"
-                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                    CornerRadius="9" Background="{StaticResource GreenBrush}"
+                    BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -94,28 +98,20 @@
                                                     <BeginStoryboard>
                                                         <Storyboard RepeatBehavior="Forever" AutoReverse="True">
                                                             <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                             From="1" To="0.25" Duration="0:0:0.7"/>
+                                                         From="1" To="0.25" Duration="0:0:0.7"/>
                                                         </Storyboard>
                                                     </BeginStoryboard>
                                                 </EventTrigger>
                                             </Ellipse.Triggers>
                                         </Ellipse>
                                         <TextBlock Text="PLAYING" Foreground="White" FontSize="11"
-                                                   FontWeight="ExtraBold" Margin="6,0,0,0"/>
+                               FontWeight="ExtraBold" Margin="6,0,0,0"/>
                                     </StackPanel>
-                                </Border>
-
-                                <!-- lencana play kecil di kiri bawah -->
-                                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12"
-                                        Width="38" Height="34" CornerRadius="9"
-                                        Background="{StaticResource InkBrush}" BorderBrush="White" BorderThickness="2">
-                                    <Path Data="M0,0 L0,12 L10,6 Z" Fill="White"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
 
                                 <!-- lencana durasi di kanan bawah (disembunyikan kalau durasi belum terbaca) -->
                                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
-                                        Padding="8,3" CornerRadius="7" Background="#E61E1B3A">
+                    Padding="8,3" CornerRadius="7" Background="#E61E1B3A">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Style.Triggers>
@@ -126,11 +122,52 @@
                                         </Style>
                                     </Border.Style>
                                     <TextBlock Text="{Binding DurationText}" Foreground="White"
-                                               FontSize="11" FontWeight="Bold"/>
+                           FontSize="11" FontWeight="Bold"/>
                                 </Border>
                             </Grid>
                         </Border>
-                    </Button>
+
+                        <!-- LAPISAN 2: klik di mana saja pada gambar = putar video (tombol transparan menutupi seluruh area) -->
+                        <Button Style="{StaticResource FlatButton}" Click="Play_Click"/>
+
+                        <!-- LAPISAN 3: tombol kecil di kiri bawah.
+         Tidak diputar = segitiga (klik untuk memutar). Sedang diputar = kotak (klik untuk menghentikan). -->
+                        <Button Style="{StaticResource FlatButton}" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+            Margin="12" ToolTip="Play / Stop" Click="PlayStop_Click">
+                            <Border Width="38" Height="34" CornerRadius="9"
+                Background="{StaticResource InkBrush}" BorderBrush="White" BorderThickness="2">
+                                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+
+                                    <!-- segitiga (play): tersembunyi saat video sedang diputar -->
+                                    <Path Data="M0,0 L0,12 L10,6 Z" Fill="White">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+
+                                    <!-- kotak (stop): hanya terlihat saat video sedang diputar -->
+                                    <Border Width="11" Height="11" CornerRadius="2" Background="White">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Button>
+                    </Grid>
 
                     <!-- Bagian bawah kartu: judul, nomor slot, menu. Garis atasnya hijau saat diputar. -->
                     <Border Grid.Row="1" Padding="16,12" BorderThickness="0,2,0,0">
@@ -247,18 +284,13 @@
                         <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center">
-                            <Border Width="42" Height="34"
-                                CornerRadius="10"
-                                Background="{StaticResource PurpleBrush}"
-                                BorderBrush="{StaticResource InkBrush}"
-                                BorderThickness="2">
-                                <Path Data="M0,0 L0,12 L10,6 Z"
-                                  Fill="White"
-                                  HorizontalAlignment="Center"
-                                  VerticalAlignment="Center"/>
-                            </Border>
+                            <Image Source="pack://application:,,,/Assets/logo-vimoo.png"
+                                Width="42"
+                                Height="50  "
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center" />
 
-                            <TextBlock Text="Videoboard!"
+                            <TextBlock Text="Wimoo!"
                                FontSize="24"
                                FontWeight="ExtraBold"
                                Margin="12,0,0,0"
@@ -350,7 +382,7 @@
                     <StackPanel Width="1020" Margin="0,28,0,28" HorizontalAlignment="Center">
                         <TextBlock Text="STREAM SETUP" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"/>
                         <TextBlock Text="OBS settings" FontSize="38" FontWeight="ExtraBold" Margin="0,2,0,0"/>
-                        <TextBlock Text="Connect Videoboard to your stream and tune your overlay output."
+                        <TextBlock Text="Connect Wimoo to your stream and tune your overlay output."
                                Foreground="{StaticResource MutedBrush}" Margin="0,4,0,24"/>
 
                         <Grid>
@@ -451,69 +483,299 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ===== BARU: PHONE REMOTE ===== -->
+                <!-- ===== PHONE REMOTE ===== -->
                 <ScrollViewer x:Name="RemoteView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                     <StackPanel Width="1020" Margin="0,28,0,28" HorizontalAlignment="Center">
-                        <TextBlock Text="PLAY FROM ANYWHERE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"/>
-                        <TextBlock Text="Phone remote" FontSize="38" FontWeight="ExtraBold" Margin="0,2,0,0"/>
-                        <TextBlock Text="Scan the QR code or open the link on your phone to trigger your videos."
-                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,24"/>
+                        <!-- Judul halaman Phone Remote -->
+                        <TextBlock Text="PLAY FROM ANYWHERE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}" />
+                        <TextBlock Text="Phone remote" FontSize="38" FontWeight="ExtraBold" Margin="0,2,0,0" />
+                        <TextBlock Text="Control Wimoo from your phone: scane once, then tap any video to play it on stream."
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,24" />
 
-                        <Border Style="{StaticResource Card}" CornerRadius="20" Padding="28" MinHeight="300">
+                        <!-- ============================================ -->
+                        <!-- KARTU 1: SEBELUM TERSAMBUNG                  -->
+                        <!-- ============================================ -->
+                        <Border x:Name="RemoteIntroCard" Style="{StaticResource Card}" CornerRadius="22" MinHeight="300">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="300"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Kiri: judul, penjelasan, tombol -->
+                                <StackPanel Margin="32,28,24,28" VerticalAlignment="Top">
+
+                                    <!-- ikon + nama fitur -->
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="46" Height="46" CornerRadius="12" Background="#D7F4E4"
+                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                            <Border.Effect>
+                                                <DropShadowEffect Color="#1E1B3A" BlurRadius="0" ShadowDepth="2" Direction="315" Opacity="0.25"/>
+                                            </Border.Effect>
+                                            <Border Width="22" Height="22" CornerRadius="4" BorderBrush="#1F7A4E" BorderThickness="3"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Border Width="8" Height="8" CornerRadius="1" Background="#1F7A4E"/>
+                                            </Border>
+                                        </Border>
+                                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Phone remote" FontSize="18" FontWeight="ExtraBold"
+                                       FontFamily="{StaticResource HeadFont}"/>
+                                            <TextBlock Text="Trigger clips from anywhere in the room" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <TextBlock Text="Turn your phone into a pocket soundboard." FontSize="26" FontWeight="ExtraBold"
+                               FontFamily="{StaticResource HeadFont}" TextWrapping="Wrap" Margin="0,26,0,0"/>
+                                    <TextBlock Text="Scan once, then tap any of your eight video slots right from your phone. No app download needed."
+                               FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"
+                               TextWrapping="Wrap" MaxWidth="500" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+
+                                    <!-- tombol utama: menyalakan remote -->
+                                    <Button x:Name="RemoteConnectBtn" Style="{StaticResource PrimaryButton}"
+                            HorizontalAlignment="Left" Padding="22,12" Margin="0,24,0,0"
+                            Click="RemoteConnect_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <!-- ikon kotak-kotak (tanda pagar) -->
+                                            <Path Data="M5,1 V17 M12,1 V17 M1,6 H16 M1,12 H16" Stroke="White" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Connect a phone" Margin="10,0,0,0" FontWeight="Bold"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Kanan: panel lavender bertitik berisi ilustrasi HP -->
+                                <Border Grid.Column="1" CornerRadius="0,20,20,0">
+                                    <Border.Background>
+                                        <!-- pola titik-titik: kotak 24x24 berisi satu titik, diulang -->
+                                        <DrawingBrush TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute"
+                                      Viewbox="0,0,24,24" ViewboxUnits="Absolute">
+                                            <DrawingBrush.Drawing>
+                                                <DrawingGroup>
+                                                    <GeometryDrawing Brush="#ECE8FB">
+                                                        <GeometryDrawing.Geometry>
+                                                            <RectangleGeometry Rect="0,0,24,24"/>
+                                                        </GeometryDrawing.Geometry>
+                                                    </GeometryDrawing>
+                                                    <GeometryDrawing Brush="#CFC8F0">
+                                                        <GeometryDrawing.Geometry>
+                                                            <EllipseGeometry Center="12,12" RadiusX="1.3" RadiusY="1.3"/>
+                                                        </GeometryDrawing.Geometry>
+                                                    </GeometryDrawing>
+                                                </DrawingGroup>
+                                            </DrawingBrush.Drawing>
+                                        </DrawingBrush>
+                                    </Border.Background>
+
+                                    <Grid>
+                                        <!-- garis putus-putus pemisah di sisi kiri panel -->
+                                        <Line X1="0" Y1="0" X2="0" Y2="1" Stretch="Fill" HorizontalAlignment="Left"
+                                            Stroke="#B9B6D0" StrokeThickness="2" StrokeDashArray="3 3"/>
+
+                                        <!-- HP, sedikit miring -->
+                                        <Grid Width="150" Height="232" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                                            <Grid.RenderTransform>
+                                                <RotateTransform Angle="8"/>
+                                            </Grid.RenderTransform>
+
+                                            <!-- bayangan keras (abu-ungu) di kanan bawah -->
+                                            <Border CornerRadius="28" Background="#C2BADF" Margin="12,12,-12,-12"/>
+
+                                            <!-- badan HP -->
+                                            <Border CornerRadius="28" Background="#7050E8"
+                                                BorderBrush="{StaticResource InkBrush}" BorderThickness="4">
+                                                <Grid>
+                                                    <!-- lubang kamera/speaker kecil di atas -->
+                                                    <Border Width="46" Height="7" CornerRadius="4" Background="{StaticResource InkBrush}"
+                                            VerticalAlignment="Top" Margin="0,14,0,0"/>
+
+                                                    <!-- 4 tombol warna-warni -->
+                                                    <UniformGrid Columns="2" Rows="2" Margin="12,40,12,16">
+                                                        <UniformGrid.Resources>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Margin" Value="5"/>
+                                                                <Setter Property="CornerRadius" Value="12"/>
+                                                                <Setter Property="BorderBrush" Value="#1E1B3A"/>
+                                                                <Setter Property="BorderThickness" Value="3"/>
+                                                                <Setter Property="Effect">
+                                                                    <Setter.Value>
+                                                                        <DropShadowEffect Color="#3B2A8F" BlurRadius="0" ShadowDepth="3"
+                                                                          Direction="270" Opacity="1"/>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                            </Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="FontSize" Value="22"/>
+                                                                <Setter Property="FontWeight" Value="ExtraBold"/>
+                                                                <Setter Property="Foreground" Value="#1E1B3A"/>
+                                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                            </Style>
+                                                        </UniformGrid.Resources>
+                                                        <Border Background="#FFD54F">
+                                                            <TextBlock Text="1"/>
+                                                        </Border>
+                                                        <Border Background="#5CD0B0">
+                                                            <TextBlock Text="2"/>
+                                                        </Border>
+                                                        <Border Background="#FF7A6B">
+                                                            <TextBlock Text="3"/>
+                                                        </Border>
+                                                        <Border Background="#FFFFFF">
+                                                            <TextBlock Text="4"/>
+                                                        </Border>
+                                                    </UniformGrid>
+                                                </Grid>
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- bintang emas kanan atas -->
+                                        <Path Width="26" Height="26" Stretch="Uniform" Fill="#F2B233"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,34,0"
+                                            Data="M50,0 C54,32 68,46 100,50 C68,54 54,68 50,100 C46,68 32,54 0,50 C32,46 46,32 50,0 Z"/>
+
+                                        <!-- kilau hijau kiri bawah -->
+                                        <Path Width="24" Height="24" Stretch="Uniform" Fill="#37B678"
+                                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="34,0,0,52"
+                                            Data="M50,0 C54,32 68,46 100,50 C68,54 54,68 50,100 C46,68 32,54 0,50 C32,46 46,32 50,0 Z"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- ============================================ -->
+                        <!-- KARTU 2: SESUDAH TERSAMBUNG (ada QR)         -->
+                        <!-- ============================================ -->
+                        <Border x:Name="RemoteConnectedCard" Style="{StaticResource Card}" CornerRadius="22" MinHeight="300"
+                            Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="300"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Kiri -->
+                                <Grid Margin="32,28,24,28">
+                                    <StackPanel VerticalAlignment="Top">
+
+                                        <!-- ikon + nama fitur -->
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="46" Height="46" CornerRadius="12" Background="#D7F4E4"
+                                                BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="#1E1B3A" BlurRadius="0" ShadowDepth="2" Direction="315" Opacity="0.25"/>
+                                                </Border.Effect>
+                                                <Border Width="22" Height="22" CornerRadius="4" BorderBrush="#1F7A4E" BorderThickness="3"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Border Width="8" Height="8" CornerRadius="1" Background="#1F7A4E"/>
+                                                </Border>
+                                            </Border>
+                                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Phone remote" FontSize="18" FontWeight="ExtraBold"
+                                           FontFamily="{StaticResource HeadFont}"/>
+                                                <TextBlock Text="Trigger clips from anywhere in the room" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <!-- judul dan penjelasan (teksnya berganti dari kode: menunggu / tersambung) -->
+                                        <TextBlock x:Name="RemoteHeadline" Text="Scan with your phone camera" FontSize="26"
+                                            FontWeight="ExtraBold" FontFamily="{StaticResource HeadFont}"
+                                            TextWrapping="Wrap" Margin="0,26,0,0"/>
+                                        <TextBlock x:Name="RemoteDesc" FontSize="13" FontWeight="SemiBold"
+                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" MaxWidth="500"
+                                            HorizontalAlignment="Left" Margin="0,8,0,0"
+                                            Text="Open the link that appears, and Wimoo will connect automatically."/>
+
+                                        <!-- pesan kalau PC tidak punya jaringan -->
+                                        <TextBlock x:Name="RemoteNoNetwork" Visibility="Collapsed" TextWrapping="Wrap" MaxWidth="500"
+                                           HorizontalAlignment="Left" Margin="0,10,0,0" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="#B03A48"
+                                           Text="No network found. Connect this PC to Wi-Fi or a router, then end the connection and connect again."/>
+
+                                        <!-- BARU: kotak link remote + tombol Copy. Isinya ikut berganti saat "New link" ditekan. -->
+                                        <Grid Margin="0,20,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="RemoteUrlBox" Style="{StaticResource Input}" IsReadOnly="True"
+                                                FontFamily="Consolas" FontSize="12" Padding="12,9"/>
+                                            <Button x:Name="RemoteCopyBtn" Grid.Column="1" Content="Copy" Margin="10,0,0,0"
+                                                Style="{StaticResource OutlineButton}" Padding="18,9" Click="RemoteCopy_Click"/>
+                                        </Grid>
+
+                                        <!-- tautan: End connection (merah) dan New link -->
+                                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                                            <Button Style="{StaticResource FlatButton}" Click="RemoteEnd_Click">
+                                                <TextBlock Text="End connection" Foreground="#B03A48" FontWeight="Bold"
+                                                    TextDecorations="Underline"/>
+                                            </Button>
+                                            <Button Style="{StaticResource FlatButton}" Margin="22,0,0,0" Click="ResetRemoteKey_Click">
+                                                <TextBlock Text="New link" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"
+                                                    TextDecorations="Underline"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- penanda status di pojok kanan atas: WAITING (kuning) / CONNECTED (hijau) -->
+                                    <Border x:Name="RemoteChip" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        Padding="12,5" CornerRadius="10" BorderThickness="1.5"
+                                        Background="#FFF4D6" BorderBrush="#F0D58A">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse x:Name="RemoteChipDot" Width="7" Height="7" Fill="#E0A526" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="RemoteChipText" Text="WAITING" FontSize="11" FontWeight="Bold"
+                                       Foreground="#8A6A00" Margin="7,0,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Kanan: panel kuning berisi kode QR -->
+                                <Border Grid.Column="1" CornerRadius="0,20,20,0" Background="#FFF4D6">
+                                    <Grid>
+                                        <!-- garis putus-putus pemisah di sisi kiri panel -->
+                                        <Line X1="0" Y1="0" X2="0" Y2="1" Stretch="Fill" HorizontalAlignment="Left"
+                                            Stroke="#C9B77A" StrokeThickness="2" StrokeDashArray="3 3"/>
+
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Border Style="{StaticResource Card}" CornerRadius="20" Width="200" Height="200" Padding="12">
+                                                <Image x:Name="QrImage" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                            </Border>
+                                            <TextBlock Text="SCAN TO CONNECT" FontSize="10" FontWeight="Bold"
+                                               Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"
+                                               Margin="0,14,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- Tip kuning di bawah kartu (gayanya sama dengan tip di tab OBS settings; berlaku untuk kedua keadaan) -->
+                        <Border Margin="0,24,0,0" Padding="20,16" CornerRadius="16" Background="#FFF1BD"
+                            BorderBrush="#E4B93E" BorderThickness="2">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- Kiri: kotak QR -->
-                                <Border Width="260" Height="260" CornerRadius="16" Background="White" VerticalAlignment="Top"
-                                        BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
-                                    <Grid>
-                                        <Image x:Name="QrImage" Margin="12" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-                                        <!-- tulisan saat remote belum dinyalakan -->
-                                        <TextBlock x:Name="RemoteOffHint" Text="Turn on the phone remote to get a QR code"
-                                                   TextWrapping="Wrap" TextAlignment="Center" Margin="28" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
-                                    </Grid>
+                                <!-- kotak ikon bintang -->
+                                <Border Width="44" Height="44" CornerRadius="12" Background="#FFE27A" VerticalAlignment="Top"
+                                    BorderBrush="{StaticResource InkBrush}" BorderThickness="2">
+                                    <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
 
-                                <!-- Kanan: saklar, link, dan petunjuk -->
-                                <StackPanel Grid.Column="1" Margin="32,0,0,0">
-                                    <Grid>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Enable phone remote" FontWeight="SemiBold" FontSize="14"/>
-                                            <TextBlock Text="Lets phones on your Wi-Fi play your videos" FontSize="11"
-                                                       Foreground="{StaticResource MutedBrush}"/>
-                                        </StackPanel>
-                                        <CheckBox x:Name="RemoteSwitch" Style="{StaticResource Switch}"
-                                                  HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                  Click="RemoteSwitch_Click"/>
-                                    </Grid>
-
-                                    <!-- Hanya terlihat saat remote menyala -->
-                                    <StackPanel x:Name="RemotePanel" Visibility="Collapsed">
-                                        <TextBlock Text="Remote link" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,6"/>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBox x:Name="RemoteUrlBox" Style="{StaticResource Input}" IsReadOnly="True"/>
-                                            <Button x:Name="RemoteCopyBtn" Grid.Column="1" Content="Copy link" Margin="10,0,0,0"
-                                                    Style="{StaticResource OutlineButton}" Click="RemoteCopy_Click"/>
-                                        </Grid>
-
-                                        <TextBlock x:Name="RemoteStatusText" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold"
-                                                   Margin="0,10,0,0"/>
-
-                                        <Button Content="Reset link" HorizontalAlignment="Left" Margin="0,14,0,0"
-                                                Style="{StaticResource OutlineButton}" Padding="14,7" FontSize="12"
-                                                Click="ResetRemoteKey_Click"/>
-
-                                        <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,16,0,0"
-                                                   Text="Your phone and this PC must be on the same Wi-Fi (or the PC must be connected to your phone's hotspot). Windows may ask for firewall permission the first time: choose Allow for private networks. Anyone with this link can control your videos, so use Reset link if it leaks."/>
-                                    </StackPanel>
+                                <!-- judul dan tiga catatan (ditulis sebagai baris terpisah supaya mudah dibaca) -->
+                                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Before you scan" FontWeight="Bold"/>
+                                    <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                        Text="Your phone and this PC must be on the same Wi-Fi (or the PC must be connected to your phone's hotspot)."/>
+                                    <!--<TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
+                                        Text="Windows may ask for firewall permission the first time: choose Allow for private networks."/>
+                                    <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
+                                        Text="Keep this page off your stream: anyone who scans the code can control your videos. Use New link if it leaks."/>-->
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -597,65 +859,14 @@
                         VerticalAlignment="Center">
 
                 <!-- LOGO TV -->
-                <Canvas Width="130" Height="120"
-                        HorizontalAlignment="Center">
-
-                    <!-- Antena kiri -->
-                    <Line X1="52" Y1="25" X2="38" Y2="3"
-                          Stroke="#1E1B3A"
-                          StrokeThickness="4"
-                          StrokeStartLineCap="Round"
-                          StrokeEndLineCap="Round"/>
-
-                    <!-- Antena kanan -->
-                    <Line X1="75" Y1="25" X2="89" Y2="3"
-                          Stroke="#1E1B3A"
-                          StrokeThickness="4"
-                          StrokeStartLineCap="Round"
-                          StrokeEndLineCap="Round"/>
-
-                    <!-- Badan TV -->
-                    <Border Canvas.Left="12"
-                            Canvas.Top="24"
-                            Width="106"
-                            Height="82"
-                            CornerRadius="24"
-                            Background="#ffffff"
-                            BorderBrush="#1E1B3A"
-                            BorderThickness="4"
-                            RenderTransformOrigin="0.5,0.5">
-                        <Border.RenderTransform>
-                            <RotateTransform Angle="-2"/>
-                        </Border.RenderTransform>
-
-                        <Path Data="M0,0 L0,12 L10,6 Z"
-                              Fill="#7050E8"
-                              Width="12"
-                              Height="14"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center"/>
-                    </Border>
-
-                    <!-- Antena bulat kiri -->
-                    <Ellipse Canvas.Left="0"
-                             Canvas.Top="18"
-                             Width="14" Height="14"
-                             Fill="#FFE45C"
-                             Stroke="#1E1B3A"
-                             StrokeThickness="2.5"/>
-
-                    <!-- Antena bulat kanan -->
-                    <Ellipse Canvas.Left="119"
-                             Canvas.Top="3"
-                             Width="14" Height="14"
-                             Fill="#FFE45C"
-                             Stroke="#1E1B3A"
-                             StrokeThickness="2.5"/>
-
-                </Canvas>
+                <Image Source="pack://application:,,,/Assets/logo-vimoo.png"
+                       Width="140"
+                       Height="80"
+                       Stretch="Uniform"
+                       HorizontalAlignment="Center" />
 
                 <!-- NAMA APLIKASI -->
-                <TextBlock Text="Videoboard!"
+                <TextBlock Text="Wimoo!"
                            FontSize="52"
                            FontWeight="ExtraBold"
                            Foreground="White"
@@ -677,32 +888,6 @@
                            Foreground="#F0E9FF"
                            HorizontalAlignment="Center"
                            Margin="0,12,0,0"/>
-
-                <!-- LOADING DOTS -->
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            Margin="0,34,0,0">
-
-                    <Ellipse Width="10" Height="10"
-                             Fill="#FFE45C"
-                             Stroke="#1E1B3A"
-                             StrokeThickness="2"
-                             Margin="5,0"/>
-
-                    <Ellipse Width="10" Height="10"
-                             Fill="#FFE45C"
-                             Stroke="#1E1B3A"
-                             StrokeThickness="2"
-                             Margin="5,0"/>
-
-                    <Ellipse Width="10" Height="10"
-                             Fill="#FFE45C"
-                             Stroke="#1E1B3A"
-                             StrokeThickness="2"
-                             Margin="5,0"/>
-
-                </StackPanel>
-
             </StackPanel>
 
         </Grid>

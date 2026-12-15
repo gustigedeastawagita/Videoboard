@@ -30,6 +30,9 @@ public partial class MainWindow : Window
     //private const int ToggleHotkeyId = 101;   // nomor shortcut "Toggle shortcuts"
     private HotkeyManager? _hotkeys;                                      // pengelola shortcut global
 
+    // Url untuk menghubungkan hp (url remote)
+    private string _remoteUrl = "";
+
     // Timer penunda simpan: simpan baru jalan kalau 0,5 detik tidak ada perubahan lagi
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
@@ -134,7 +137,7 @@ public partial class MainWindow : Window
             {
                 MessageBox.Show($"Could not start the overlay server. Is port {OverlayServer.Port} already in use?\n\n{ex.Message}");
             }
-            RefreshRemoteUi();   // tampilkan QR dan link kalau remote menyala
+            RefreshRemoteUI();   // tampilkan QR dan link kalau remote menyala
         };
     }
 
@@ -284,7 +287,7 @@ public partial class MainWindow : Window
         // Daftarkan shortcut "Toggle shortcuts" (selalu aktif), dan sesuaikan tampilan dengan pengaturan tersimpan
         //ApplyToggleHotkey();
         ShortcutsSwitch.IsChecked = _app.ShortcutsEnabled;
-        Title = _app.ShortcutsEnabled ? "Videoboard!" : "Videoboard! (shortcuts off)";
+        Title = _app.ShortcutsEnabled ? "Wimoo!" : "Wimoo! (shortcuts off)";
     }
 
     // Daftarkan shortcut sebuah slot ke Windows
@@ -361,7 +364,7 @@ public partial class MainWindow : Window
 
         // Sound efek sebagai indikasi on/off status shortcut
         ShortcutsSwitch.IsChecked = on;
-        Title = on ? "Videoboard!" : "Videoboard! (shortcuts off)";
+        Title = on ? "Wimoo!" : "Wimoo! (shortcuts off)";
         (on ? SystemSounds.Asterisk : SystemSounds.Hand).Play();
     }
 
@@ -659,46 +662,65 @@ public partial class MainWindow : Window
     }
 
     // Perbarui halaman "Phone remote": saklar, link, dan kode QR
-    private void RefreshRemoteUi()
+    public void RefreshRemoteUI()
     {
         bool on = _app.RemoteEnabled;
-        RemoteSwitch.IsChecked = on;
-        RemotePanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        RemoteOffHint.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+
+        // Remote mati / nyala = untuk ui berganti
+        RemoteIntroCard.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        RemoteConnectedCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
         if (!on)
         {
+            _remoteUrl = "";
             RemoteUrlBox.Text = "";
             QrImage.Source = null;
             return;
         }
 
         var ip = GetLanIp();
-        if (ip == null)
+        if (ip == null )
         {
+            // PC tidak punya jaringan / pc offline
+            _remoteUrl = "";
             RemoteUrlBox.Text = "";
             QrImage.Source = null;
-            RemoteStatusText.Text = "No network found. Connect this PC to Wi-Fi or a router, then switch the remote off and on again.";
+            RemoteNoNetwork.Visibility = Visibility.Visible;
             return;
         }
 
-        string url = $"http://{ip}:{OverlayServer.Port}/remote.html?key={_app.RemoteKey}";
-        RemoteUrlBox.Text = url;
-        QrImage.Source = QrHelper.Create(url);
-        RemoteStatusText.Text = $"Ready. Scan the code with your phone camera (PC address: {ip}).";
+        RemoteNoNetwork.Visibility = Visibility.Collapsed;
+        _remoteUrl = $"http://{ip}:{OverlayServer.Port}/remote.html?key={_app.RemoteKey}";
+        RemoteUrlBox.Text = _remoteUrl;
+        QrImage.Source = QrHelper.Create(_remoteUrl);
+        UpdateRemoteChip();
     }
 
-    // Saklar "Enable phone remote" diklik
-    private async void RemoteSwitch_Click(object sender, RoutedEventArgs e)
+    private void UpdateRemoteChip()
     {
-        bool on = RemoteSwitch.IsChecked == true;
+        bool connected = (DateTime.UtcNow - _server.LastRemoteSeen).TotalSeconds < 4;
+
+        RemoteChip.Background = Hex(connected ? "#E8F7EE" : "#FFF4D6");
+        RemoteChip.BorderBrush = Hex(connected ? "#BFE5CC" : "#F0D58A");
+        RemoteChipDot.Fill = Hex(connected ? "#37B678" : "#E0A526");
+        RemoteChipText.Foreground = Hex(connected ? "#1E7A4A" : "#8A6A00");
+        RemoteChipText.Text = connected ? "CONNECTED" : "WAITING";
+
+        RemoteHeadline.Text = connected ? "Phone connected" : "Scan with your phone camera";
+        RemoteDesc.Text = connected
+            ? "Tap any video on your phone to play it here."
+            : "Open the link that appears, and Videocard will connect automatically.";
+    }
+
+    // Nyalakan atau matika remote
+    private async Task SetRemoteEnabledAsync(bool on)
+    {
         _app.RemoteEnabled = on;
         _app.Save();
 
         try
         {
-            // Server dimulai ulang dengan mode jaringan yang baru.
-            // Overlay di OBS tersambung kembali otomatis dalam sekitar 1 detik.
+            // Overlay di obs tersambung kembali otomatis dalam 1 detik
             await _server.RestartAsync(on);
         }
         catch (Exception ex)
@@ -709,30 +731,46 @@ public partial class MainWindow : Window
             try { await _server.RestartAsync(false); } catch { }
         }
 
-        RefreshRemoteUi();
+        RefreshRemoteUI();
     }
 
-    // Tombol "Reset link": buat kunci baru (link lama langsung tidak berlaku)
-    private void ResetRemoteKey_Click(object sender, RoutedEventArgs e)
+
+    // tombol remote
+    private async void RemoteConnect_Click(object sender, RoutedEventArgs e) => await SetRemoteEnabledAsync(true);
+
+    private async void RemoteEnd_Click(object sender, RoutedEventArgs e) => await SetRemoteEnabledAsync(false);
+
+    private async void ResetRemoteKey_Click(object sender, RoutedEventArgs e)
     {
         var answer = MessageBox.Show("Create a new link? Phones using the old link will stop working.",
-                                     "ClipPop", MessageBoxButton.YesNo);
+            "Wimoo", MessageBoxButton.YesNo);
+
         if (answer != MessageBoxResult.Yes) return;
 
         _app.RemoteKey = AppSettings.NewKey();
         _app.Save();
         _server.RemoteKey = _app.RemoteKey;
-        RefreshRemoteUi();
+        RefreshRemoteUI();
     }
 
-    // Tombol "Copy link"
     private async void RemoteCopy_Click(object sender, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(RemoteUrlBox.Text); }
-        catch { return; }   // clipboard kadang sedang dipakai program lain; abaikan saja
+        if (_remoteUrl.Length == 0) return;
+
+        try { Clipboard.SetText(_remoteUrl); }
+        catch { return; } // clipboard kadang sedang dipakai, kalau dipakai abaikan saja
 
         RemoteCopyBtn.Content = "Copied!";
         await Task.Delay(1500);
-        RemoteCopyBtn.Content = "Copy link";
+        RemoteCopyBtn.Content = "Copy";
+    }
+
+    // Tombol kecil di kiri bawah gambar kartu: kalau video sedang diputar, hentikan; kalau tidak, putar
+    private async void PlayStop_Click(object sender, RoutedEventArgs e)
+    {
+        var slot = SlotOf(sender);   // slot milik kartu ini
+
+        if (slot.IsPlaying) await StopSlot(slot);   // sedang diputar -> hentikan (dengan transisi keluarnya)
+        else await PlaySlot(slot);                  // belum diputar -> putar
     }
 }

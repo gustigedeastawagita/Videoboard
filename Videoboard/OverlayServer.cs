@@ -35,6 +35,9 @@ public class OverlayServer
     // Kunci rahasia: setiap permintaan ke /api/ harus membawa ?key=... yang sama dengan ini
     public string RemoteKey { get; set; } = "";
 
+    private long _removeSeenTicks;
+    public DateTime LastRemoteSeen => new DateTime(Interlocked.Read(ref _removeSeenTicks), DateTimeKind.Utc);
+
     // Mengambil daftar video untuk ditampilkan di HP
     public Func<object?>? RemoteSnapshot { get; set; }
 
@@ -55,7 +58,10 @@ public class OverlayServer
     {
         var given = ctx.Request.Query["key"].ToString();
         if (RemoteKey.Length == 0 || given.Length != RemoteKey.Length) return false;
-        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(RemoteKey));
+
+        bool ok = CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(RemoteKey));
+        if (ok) Interlocked.Exchange(ref _removeSeenTicks, DateTime.UtcNow.Ticks);      // catat remote baru saja aktif
+        return ok;
     }
 
     // Nyalakan server. allowLan = true berarti perangkat lain di jaringan (HP) boleh terhubung.

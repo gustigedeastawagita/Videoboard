@@ -15,6 +15,16 @@
 		<Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 	<ItemGroup>
+	  <None Remove="Assets\app-icon.ico" />
+	  <None Remove="Assets\logo-vimoo.png" />
+	</ItemGroup>
+	<ItemGroup>
 	  <PackageReference Include="QRCoder" Version="1.9.0" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Resource Include="Assets\app-icon.ico" />
+	  <Resource Include="Assets\logo-vimoo.png">
+	    <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+	  </Resource>
 	</ItemGroup>
 </Project>
