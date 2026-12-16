@@ -1,15 +1,17 @@
-﻿using System.Collections.Concurrent;
+﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.DependencyInjection;   // untuk mengatur batas waktu shutdown
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
+using System.IO;
 using System.Net;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.StaticFiles;
-using Microsoft.Extensions.Logging;
-using System.IO;
 
 namespace Wimoo.Services;
 
@@ -74,8 +76,11 @@ public class OverlayServer
         });
 
         // "0.0.0.0" = terima sambungan dari seluruh jaringan; "localhost" = hanya dari PC ini
-        builder.WebHost.UseUrls(allowLan ? $"http://0.0.0.0:{Port}" : $"http://localhost:{Port}");
+        builder.WebHost.UseUrls(allowLan ? $"http://*:{Port}" : $"http://localhost:{Port}");
         builder.Logging.ClearProviders();
+
+        // Batasi waktu tunggu saat server dimatikan (bawaannya 30 detik), supaya restart server terasa instan
+        builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
 
         _app = builder.Build();
 
@@ -175,7 +180,7 @@ public class OverlayServer
             {
                 while (ws.State == WebSocketState.Open)
                 {
-                    var r = await ws.ReceiveAsync(buf, CancellationToken.None);
+                    var r = await ws.ReceiveAsync(buf, ctx.RequestAborted);
                     if (r.MessageType == WebSocketMessageType.Close) break;
 
                     // Kalau pesan berupa teks, teruskan ke pendengar (MainWindow akan membacanya)
@@ -206,18 +211,29 @@ public class OverlayServer
         }
     }
 
-    // Matikan server
+    // Matikan server dengan cepat
     public async Task StopAsync()
     {
-        if (_app == null) return;
+        var app = _app;
+        if (app == null) return;
+        _app = null;
+
+        // 1. Putuskan semua koneksi WebSocket lebih dulu. Koneksi yang masih terbuka
+        //    inilah yang membuat server "menunggu" sampai puluhan detik.
+        foreach (var ws in _clients.Values)
+        {
+            try { ws.Abort(); } catch { }
+        }
+        _clients.Clear();
+
+        // 2. Matikan server dengan batas waktu 3 detik
         try
         {
-            await _app.StopAsync();
-            await _app.DisposeAsync();
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            await app.StopAsync(cts.Token);
+            await app.DisposeAsync();
         }
         catch { }
-        _app = null;
-        _clients.Clear();
     }
 
     // Matikan lalu nyalakan lagi dengan mode jaringan yang berbeda

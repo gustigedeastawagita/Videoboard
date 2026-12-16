@@ -297,43 +297,72 @@
                             </Grid>
 
                             <!-- Tata letak -->
-                            <TextBlock Text="LAYOUT" FontSize="10" FontWeight="Bold"
-                                       Foreground="{StaticResource PurpleBrush}" Margin="0,20,0,6"/>
+                            <Grid Margin="0,20,0,6">
+                                <TextBlock Text="LAYOUT" FontSize="10" FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"
+                                    VerticalAlignment="Center"/>
+                                <!-- BARU: kembalikan ukuran dan posisi ke bawaan (penuh layar, tepat di tengah) -->
+                                <Button Style="{StaticResource FlatButton}" HorizontalAlignment="Right" Click="ResetLayout_Click">
+                                    <TextBlock Text="Reset position" FontSize="11" FontWeight="SemiBold"
+                                        Foreground="{StaticResource PurpleBrush}" TextDecorations="Underline"/>
+                                </Button>
+                            </Grid>
+
+                            <!-- Setiap slider memakai IsSnapToTickEnabled + TickFrequency, jadi nilainya hanya bisa bilangan bulat
+                                (tidak bisa 50,37). Angka di kanan menunjukkan nilai persisnya. -->
                             <Grid Margin="0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="44"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Size (%)" VerticalAlignment="Center" FontSize="12"/>
-                                <Slider Grid.Column="1" Minimum="10" Maximum="100" Value="{Binding Size}"
-                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"/>
+                                <Slider x:Name="SizeSlider" Grid.Column="1" Minimum="10" Maximum="100" Value="{Binding Size}"
+                                    IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                    FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"
+                                    Text="{Binding Value, ElementName=SizeSlider, StringFormat={}{0:0}}"/>
                             </Grid>
+
                             <Grid Margin="0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="44"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Position X" VerticalAlignment="Center" FontSize="12"/>
-                                <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding PosX}"
-                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"/>
+                                <Slider x:Name="PosXSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding PosX}"
+                                    IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                    FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"
+                                    Text="{Binding Value, ElementName=PosXSlider, StringFormat={}{0:0}}"/>
                             </Grid>
+
                             <Grid Margin="0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="44"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Position Y" VerticalAlignment="Center" FontSize="12"/>
-                                <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding PosY}"
-                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="0"/>
+                                <Slider x:Name="PosYSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding PosY}"
+                                    IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                    FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"
+                                    Text="{Binding Value, ElementName=PosYSlider, StringFormat={}{0:0}}"/>
                             </Grid>
+
                             <Grid Margin="0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="44"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Opacity" VerticalAlignment="Center" FontSize="12"/>
-                                <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Opacity}"
-                                        AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="2"/>
+                                <Slider x:Name="OpacitySlider" Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Opacity}"
+                                    IsSnapToTickEnabled="True" TickFrequency="0.01"/>
+                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                    FontWeight="Bold" Foreground="{StaticResource PurpleBrush}"
+                                    Text="{Binding Value, ElementName=OpacitySlider, StringFormat={}{0:P0}}"/>
                             </Grid>
                         </StackPanel>
                     </Expander>

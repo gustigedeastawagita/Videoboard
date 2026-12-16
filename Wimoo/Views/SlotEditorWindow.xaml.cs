@@ -159,4 +159,13 @@ public partial class SlotEditorWindow : Window
 
         DialogResult = true;
     }
+
+    // Tombol "Reset position": ukuran penuh layar dan tepat di tengah
+    private void ResetLayout_Click(object sender, RoutedEventArgs e)
+    {
+        // Slider terikat ke data draft, jadi mengisi nilainya dari kode otomatis ikut menulis ke draft
+        SizeSlider.Value = 100;
+        PosXSlider.Value = 50;
+        PosYSlider.Value = 50;
+    }
 }

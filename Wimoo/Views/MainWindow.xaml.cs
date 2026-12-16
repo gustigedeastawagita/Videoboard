@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         _server.RemoteStopAll = () => Dispatcher.InvokeAsync(() => { _ = StopAllAsync(); });
 
         // 7. Tampilkan URL overlay dan status awal
-        OverlayUrlBox.Text = $"http://localhost:{OverlayServer.Port}/overlay.html";
+        OverlayUrlBox.Text = $"http://127.0.0.1:{OverlayServer.Port}/overlay.html";
         UpdateStatus(0);
 
         // Saat jumlah overlay tersambung berubah: perbarui status, dan kalau tidak ada yang tersambung,
@@ -581,15 +581,15 @@ public partial class MainWindow : Window
     // ===== PENUTUPAN =====
 
     // Dipanggil saat jendela ditutup
+    // Dipanggil saat jendela ditutup
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         _saveTimer.Stop();
         SettingsStore.Save(_slots);   // simpan terakhir kali, supaya perubahan terakhir tidak hilang
         _hotkeys?.Dispose();          // lepas semua shortcut dari Windows
 
-        // Matikan server di thread lain dan tunggu paling lama 2 detik,
-        // supaya penutupan tidak tersendat kalau ada permintaan dari HP yang sedang berjalan.
-        try { Task.Run(() => _server.StopAsync()).Wait(TimeSpan.FromSeconds(2)); }
+        // Matikan server di thread lain dan tunggu paling lama 3 detik, supaya penutupan tidak tersendat
+        try { Task.Run(() => _server.StopAsync()).Wait(TimeSpan.FromSeconds(3)); }
         catch { }
     }
 
@@ -715,27 +715,40 @@ public partial class MainWindow : Window
     }
 
     // Nyalakan atau matika remote
+    // Nyalakan atau matikan remote (server dimulai ulang dengan mode jaringan yang sesuai)
     private async Task SetRemoteEnabledAsync(bool on)
     {
-        _app.RemoteEnabled = on;
-        _app.Save();
+        // Tanda "sedang bekerja": kursor berputar dan halaman tidak bisa diklik sampai selesai
+        RemoteView.IsEnabled = false;
+        Mouse.OverrideCursor = Cursors.Wait;
 
         try
         {
-            // Overlay di obs tersambung kembali otomatis dalam 1 detik
-            await _server.RestartAsync(on);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Could not change remote access.\n\n{ex.Message}");
-            _app.RemoteEnabled = false;
+            _app.RemoteEnabled = on;
             _app.Save();
-            try { await _server.RestartAsync(false); } catch { }
+
+            try
+            {
+                // Overlay di OBS tersambung kembali otomatis dalam sekitar 1 detik.
+                await _server.RestartAsync(on);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not change remote access.\n\n{ex.Message}");
+                _app.RemoteEnabled = false;
+                _app.Save();
+                try { await _server.RestartAsync(false); } catch { }
+            }
+
+            RefreshRemoteUI();
         }
-
-        RefreshRemoteUI();
+        finally
+        {
+            // Selalu kembalikan kursor dan halaman, apa pun yang terjadi
+            Mouse.OverrideCursor = null;
+            RemoteView.IsEnabled = true;
+        }
     }
-
 
     // tombol remote
     private async void RemoteConnect_Click(object sender, RoutedEventArgs e) => await SetRemoteEnabledAsync(true);

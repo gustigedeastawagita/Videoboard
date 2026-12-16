@@ -156,7 +156,7 @@ public class VideoSlot : INotifyPropertyChanged
     public double Size
     {
         get => _size;
-        set { _size = value; SettingsChanged?.Invoke(this); }
+        set { _size = Math.Round(value); SettingsChanged?.Invoke(this); }
     }
 
     // Posisi titik TENGAH video, persen layar (0 - 100)
@@ -164,14 +164,14 @@ public class VideoSlot : INotifyPropertyChanged
     public double PosX
     {
         get => _posX;
-        set { _posX = value; SettingsChanged?.Invoke(this); }
+        set { _posX = Math.Round(value); SettingsChanged?.Invoke(this); }
     }
 
     private double _posY = 50;
     public double PosY
     {
         get => _posY;
-        set { _posY = value; SettingsChanged?.Invoke(this); }
+        set { _posY = Math.Round(value); SettingsChanged?.Invoke(this); }
     }
 
     // Transparansi (0 = tak terlihat, 1 = penuh)
