@@ -1,9 +1,10 @@
 ﻿using System.IO; // Untuk File dan Path
 using System.Text.Json; // Untuk mengubah data jadi text (json)
 using System.Text.Json.Serialization; // Untuk JsonStringEnumConverter (menyimpan Key sebagai nama, bukan angka)
-using System.Windows.Input; // Untuk tipe Key dan ModifiersKeys
+using System.Windows.Input;
+using Wimoo.Models;
 
-namespace Videoboard;
+namespace Wimoo.Services;
 
 // SlotData = data satu slot di simpan ke file
 // Ini sengaja dipisah dengan VideoSlot agar tersimpan hanya data penting saja
@@ -38,7 +39,7 @@ public class SlotData
     {
         // Folder tempat simpan
         private static readonly string Folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Videoboard");
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Wimoo");
 
         // Lokasi file pengaturan di dalam folder itu
         private static readonly string SettingsPath = Path.Combine(Folder, "settings.json");

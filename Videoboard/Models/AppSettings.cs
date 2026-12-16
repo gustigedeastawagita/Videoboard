@@ -2,8 +2,8 @@
 using System.Text.Json;                // mengubah data jadi teks JSON dan sebaliknya
 using System.Text.Json.Serialization;  // JsonStringEnumConverter (simpan Key sebagai nama)
 using System.Windows.Input;            // tipe Key dan ModifierKeys
-using System.Security.Cryptography;    // RandomNumberGenerator : membuat kunci acak
-namespace Videoboard;
+using System.Security.Cryptography;
+namespace Wimoo.Models;
 
 // AppSettings = pengaturan yang berlaku untuk seluruh app (bukan per slot)
 public class AppSettings
@@ -21,9 +21,9 @@ public class AppSettings
     // Membuat kunci acak
     public static string NewKey() => Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
 
-    // Lokasi file: C:\Users\NamaKamu\AppData\Roaming\Videoboard\app.json
+    // Lokasi file: C:\Users\NamaKamu\AppData\Roaming\Wimoo\app.json
     private static readonly string Folder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Videoboard");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Wimoo");
     private static readonly string SettingsFile = Path.Combine(Folder, "app.json");
 
     // Opsi JSON: rapi dibaca manusia, dan enum ditulis sebagai nama (bukan angka)

@@ -11,15 +11,17 @@ using System.Windows.Interop;           // HwndSource, WindowInteropHelper
 using System.Windows.Media;             // Brush
 using System.Windows.Media.Animation;   // DoubleAnimation (animasi splash)
 using System.Windows.Threading;         // DispatcherTimer
-using static Videoboard.SlotData;       // supaya SettingsStore bisa dipanggil langsung
+using static Wimoo.Services.SlotData;       // supaya SettingsStore bisa dipanggil langsung
 
 // Remote
 using System.Net;                       // IP Address
 using System.Net.NetworkInformation;    // Mencari alamat ip pc
 using System.Net.Sockets;               // Address family
-using System.Windows.Media.Imaging;     // Membuat thumbnail untuk hp
+using System.Windows.Media.Imaging;
+using Wimoo.Services;
+using Wimoo.Models;     // Membuat thumbnail untuk hp
 
-namespace Videoboard;
+namespace Wimoo;
 
 public partial class MainWindow : Window
 {

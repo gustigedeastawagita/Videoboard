@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Windows.Media.Imaging;
-using QRCoder; // paket NuGet pembuat kode qr
+using QRCoder;
 
-namespace Videoboard;
+namespace Wimoo.Services;
 
 public static class QrHelper
 {

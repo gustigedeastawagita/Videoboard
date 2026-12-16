@@ -1,8 +1,9 @@
 ﻿using System.ComponentModel;   // INotifyPropertyChanged (memberi tahu UI kalau data berubah)
 using System.Windows.Input;    // tipe Key dan ModifierKeys (tombol keyboard)
-using System.Windows.Media;    // Brush (warna kartu)
+using System.Windows.Media;
+using Wimoo.Services;    // Brush (warna kartu)
 
-namespace Videoboard;
+namespace Wimoo.Models;
 
 // VideoSlot = data satu "slot" video (ada 8 slot di app)
 public class VideoSlot : INotifyPropertyChanged

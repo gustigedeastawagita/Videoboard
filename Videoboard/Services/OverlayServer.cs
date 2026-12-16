@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
 using System.IO;
 
-namespace Videoboard;
+namespace Wimoo.Services;
 
 // OverlayServer = server web kecil di dalam app.
 // Tugasnya: menyajikan halaman overlay untuk OBS, video, dan halaman remote untuk HP.

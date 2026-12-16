@@ -4,7 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Videoboard;
+namespace Wimoo.Services;
 
 // ShellThumbnail = meminta Windows membuatkan gambar thumbnail sebuah file
 // (sama seperti yang tampil di File Explorer).

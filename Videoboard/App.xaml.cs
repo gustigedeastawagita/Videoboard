@@ -2,7 +2,7 @@
 using System.Data;
 using System.Windows;
 
-namespace Videoboard;
+namespace Wimoo;
 
 public partial class App : Application
 {

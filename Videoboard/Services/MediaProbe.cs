@@ -1,6 +1,6 @@
-﻿using System.Windows.Media;   // MediaPlayer
+﻿using System.Windows.Media;
 
-namespace Videoboard;
+namespace Wimoo.Services;
 
 // MediaProbe = alat kecil untuk membaca durasi sebuah file video
 public static class MediaProbe

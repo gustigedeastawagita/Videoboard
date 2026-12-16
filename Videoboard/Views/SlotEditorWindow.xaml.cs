@@ -3,9 +3,11 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Controls;   // RadioButton
-using System.Windows.Media;      // ImageBrush, Stretch
+using System.Windows.Media;
+using Wimoo.Services;
+using Wimoo.Models;      // ImageBrush, Stretch
 
-namespace Videoboard;
+namespace Wimoo;
 
 // SlotEditorWindow = modal untuk menambah/mengedit masing masing video (slot).
 public partial class SlotEditorWindow : Window

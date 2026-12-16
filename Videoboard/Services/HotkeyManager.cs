@@ -7,7 +7,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 
-namespace Videoboard;
+namespace Wimoo.Services;
 
 public class HotkeyManager : IDisposable
 {
