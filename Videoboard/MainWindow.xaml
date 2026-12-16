@@ -349,7 +349,11 @@
                 <!-- ===== VIDEO BOARD ===== -->
                 <Grid x:Name="BoardView" Grid.Row="1">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="SlotList" MaxWidth="1240" Margin="0,28,0,28" HorizontalAlignment="Center">
+                        <ItemsControl x:Name="SlotList"
+                            Width="1240"
+                            MaxWidth="1240"
+                            Margin="0,28,0,28"
+                            HorizontalAlignment="Center">
                             <!-- 4 kolom, tiap slot sama lebar -->
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
